@@ -22,7 +22,7 @@ internal sealed class MainWindow : Window
     /// <summary>詳細欄の、メモより上の行数（タイトル〜累計の7行・空行・「メモ」の見出し）。</summary>
     private const int DetailHeaderLines = 9;
 
-    private const string FooterText = "?:ヘルプ  a:追加  Enter:開始/停止  d:完了  /:絞込  r:日報  ^O:日報を見る  q:終了";
+    private const string FooterText = "?:ヘルプ  a:追加  Enter/1〜9:開始/停止  d:完了  /:絞込  r:日報  ^O:日報を見る  q:終了";
 
     private readonly IApplication _app;
     private readonly TaskService _service;
@@ -49,6 +49,7 @@ internal sealed class MainWindow : Window
     private readonly ObservableCollection<string> _rows = [];
     private readonly List<Span[]> _rowSpans = []; // _rows と同じ行を部分ごとの色で
     private readonly List<TaskItem?> _rowTasks = []; // 見出し行は null
+    private readonly List<TaskItem> _numbered = []; // 数字キー 1〜9 で開始・停止できるタスク（上から順）
 
     private DateOnly _shownDay;
     private object? _timer;
@@ -225,6 +226,7 @@ internal sealed class MainWindow : Window
         _rows.Clear();
         _rowSpans.Clear();
         _rowTasks.Clear();
+        _numbered.Clear();
 
         // 前の業務日の日報で選んだ「明日の予定」を上に出す。下の未完了には重ねて出さない
         var planned = _service.PlannedToday();
@@ -301,7 +303,16 @@ internal sealed class MainWindow : Window
             : d == _shownDay ? new Span("  〆今日", Tone.DueToday)
             : new Span($"  〆{d:MM-dd}", Tone.Muted);
 
-        AddRow(t, new Span($" {mark} ", main), priority, new Span(t.Title, main), project, due);
+        // 未完了で見えているタスクに上から 1〜9 の番号を振る（数字キーで開始・停止）
+        var number = "  ";
+        if (!done && _numbered.Count < 9)
+        {
+            _numbered.Add(t);
+            number = $"{_numbered.Count} ";
+        }
+
+        AddRow(t, new Span(number, Or(t.IsRunning ? Tone.Running : Tone.Muted)), new Span($"{mark} ", main),
+            priority, new Span(t.Title, main), project, due);
     }
 
     private void AddRow(TaskItem? task, params Span[] spans)
@@ -440,6 +451,18 @@ internal sealed class MainWindow : Window
             return true;
         }
 
+        // 1〜9: その番号のタスクを選んで、タイマーを開始 / 停止
+        if (key.AsRune.Value is >= '1' and <= '9' && key.AsRune.Value - '1' is var n && n < _numbered.Count)
+        {
+            var target = _numbered[n];
+            Run(() =>
+            {
+                _list.Value = _rowTasks.IndexOf(target);
+                _service.Toggle(target.Id);
+            });
+            return true;
+        }
+
         Action? action =
             key.AsRune.Value == '/' ? OpenFilter
             : key.AsRune.Value == '?' ? () => Dialogs.Help(_app, HelpText)
@@ -482,6 +505,7 @@ internal sealed class MainWindow : Window
           a              追加
           e              編集（タイトル・プロジェクト・作業分類・期限・優先度・メモ）
           Enter          タイマーを開始 / 停止
+          1〜9           その番号のタスクのタイマーを開始 / 停止（未完了のタスクに上から番号が付く）
           Shift+Enter    さかのぼって開始（9:30 / -15 などの時刻から）
           d              完了にする / 完了を取り消す
           t              作業記録を修正
