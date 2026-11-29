@@ -40,11 +40,7 @@ public sealed class TaskService(TaskData data, BusinessDayCalendar calendar, Tim
         tasks.OrderBy(t => t.Order).ThenBy(t => t.CreatedAt);
 
     /// <summary>指定業務日に完了したタスク（完了順）。</summary>
-    public IReadOnlyList<TaskItem> CompletedOn(DateOnly day) =>
-        Data.Tasks
-            .Where(t => t.CompletedAt is { } c && Calendar.DayOf(c) == day)
-            .OrderBy(t => t.CompletedAt)
-            .ToList();
+    public IReadOnlyList<TaskItem> CompletedOn(DateOnly day) => CompletedIn(day, day);
 
     /// <summary>指定業務日の作業時間（F-W-08。切り替わりをまたぐ記録はその日に入る分だけ）。</summary>
     public TimeSpan DurationOn(TaskItem task, DateOnly day) => DurationIn(task, day, day);
@@ -217,11 +213,12 @@ public sealed class TaskService(TaskData data, BusinessDayCalendar calendar, Tim
     public TaskItem Add(string title, string? project = null, string? memo = null,
         DateOnly? due = null, TaskPriority priority = TaskPriority.Normal, string? activity = null)
     {
+        var p = Normalize(project);
         var task = new TaskItem
         {
             Title = RequireTitle(title),
-            Project = Normalize(project),
-            Activity = Normalize(project) is null ? null : Normalize(activity),
+            Project = p,
+            Activity = p is null ? null : Normalize(activity),
             Memo = Normalize(memo),
             Due = due,
             Priority = priority,
@@ -303,16 +300,12 @@ public sealed class TaskService(TaskData data, BusinessDayCalendar calendar, Tim
         if (task.IsCompleted) return false;
 
         var visible = OpenTasks().Where(t => t == task || among?.Invoke(t) != false).ToList();
-        var i = visible.IndexOf(task);
-        if (i + delta < 0 || i + delta >= visible.Count) return false;
-        var neighbor = visible[i + delta];
+        if (Neighbor(visible, task, delta) is not { } neighbor) return false;
 
         // 全タスクの並びの中で、隣の前（上へ）か後ろ（下へ）に入れて番号を振り直す
         var all = InOrder(Data.Tasks).ToList();
-        all.Remove(task);
-        var at = all.IndexOf(neighbor) + (delta > 0 ? 1 : 0);
-        all.Insert(at, task);
-        for (var n = 0; n < all.Count; n++) all[n].Order = n;
+        MoveNextTo(all, task, neighbor, delta);
+        Renumber(all);
 
         OnChanged();
         return true;
@@ -326,19 +319,49 @@ public sealed class TaskService(TaskData data, BusinessDayCalendar calendar, Tim
     public bool GroupOpenByProject(Func<TaskItem, bool>? among = null)
     {
         var all = InOrder(Data.Tasks).ToList();
-        var slots = new List<int>();
-        for (var i = 0; i < all.Count; i++)
-            if (!all[i].IsCompleted && among?.Invoke(all[i]) != false) slots.Add(i);
+        if (!GroupInPlace(all, t => !t.IsCompleted && among?.Invoke(t) != false ? t : null, t => t)) return false;
+        Renumber(all);
+        OnChanged();
+        return true;
+    }
 
-        var current = slots.Select(i => all[i]).ToList();
+    /// <summary>
+    /// <paramref name="items"/> のうち <paramref name="pick"/> がタスクを返すものだけを、それらが今いる位置の中で
+    /// <see cref="ByProject"/> の順に並べ替える（ほかの位置は変えない）。<paramref name="back"/> でタスクを要素に戻す。
+    /// 並びが変わらなければ false。
+    /// </summary>
+    private static bool GroupInPlace<T>(IList<T> items, Func<T, TaskItem?> pick, Func<TaskItem, T> back)
+    {
+        var slots = new List<(int Index, TaskItem Task)>();
+        for (var i = 0; i < items.Count; i++)
+            if (pick(items[i]) is { } t) slots.Add((i, t));
+
+        var current = slots.Select(s => s.Task).ToList();
         var grouped = ByProject(current);
         if (grouped.SequenceEqual(current)) return false;
 
-        for (var n = 0; n < slots.Count; n++) all[slots[n]] = grouped[n];
-        for (var n = 0; n < all.Count; n++) all[n].Order = n;
-
-        OnChanged();
+        for (var n = 0; n < slots.Count; n++) items[slots[n].Index] = back(grouped[n]);
         return true;
+    }
+
+    /// <summary><paramref name="visible"/> の中で <paramref name="item"/> の隣（delta = -1 なら上、+1 なら下）。端や見つからなければ null。</summary>
+    private static T? Neighbor<T>(List<T> visible, T item, int delta) where T : class
+    {
+        var i = visible.IndexOf(item);
+        return i < 0 || i + delta < 0 || i + delta >= visible.Count ? null : visible[i + delta];
+    }
+
+    /// <summary><paramref name="item"/> を <paramref name="neighbor"/> の前（上へ, delta &lt; 0）か後ろ（下へ）に入れ直す。</summary>
+    private static void MoveNextTo<T>(List<T> items, T item, T neighbor, int delta)
+    {
+        items.Remove(item);
+        items.Insert(items.IndexOf(neighbor) + (delta > 0 ? 1 : 0), item);
+    }
+
+    /// <summary>並びのとおりに <see cref="TaskItem.Order"/> を 0 から振り直す。</summary>
+    private static void Renumber(List<TaskItem> ordered)
+    {
+        for (var n = 0; n < ordered.Count; n++) ordered[n].Order = n;
     }
 
     /// <summary>
@@ -373,8 +396,7 @@ public sealed class TaskService(TaskData data, BusinessDayCalendar calendar, Tim
     public void Start(Guid id)
     {
         var task = Get(id);
-        if (task.IsCompleted)
-            throw new InvalidOperationException("完了したタスクのタイマーは開始できません。");
+        RequireStartable(task);
         if (task.IsRunning) return;
         StopCore();
         task.OnHold = false; // 作業を始めたら保留ではない
@@ -390,8 +412,7 @@ public sealed class TaskService(TaskData data, BusinessDayCalendar calendar, Tim
     public void StartAt(Guid id, DateTimeOffset start)
     {
         var task = Get(id);
-        if (task.IsCompleted)
-            throw new InvalidOperationException("完了したタスクのタイマーは開始できません。");
+        RequireStartable(task);
         if (start > Now)
             throw new ArgumentException("開始時刻に未来の時刻は指定できません。");
 
@@ -414,6 +435,13 @@ public sealed class TaskService(TaskData data, BusinessDayCalendar calendar, Tim
         }
         task.OnHold = false; // 作業を始めたら保留ではない
         OnChanged();
+    }
+
+    /// <summary>タイマーを開始できるタスクか確かめる。完了したタスクなら <see cref="InvalidOperationException"/>。</summary>
+    public static void RequireStartable(TaskItem task)
+    {
+        if (task.IsCompleted)
+            throw new InvalidOperationException("完了したタスクのタイマーは開始できません。");
     }
 
     /// <summary>
@@ -567,12 +595,9 @@ public sealed class TaskService(TaskData data, BusinessDayCalendar calendar, Tim
         if (delta is not (-1 or 1)) throw new ArgumentOutOfRangeException(nameof(delta));
         if (PlanSource() is not { } ids) return false;
         var visible = PlannedToday().Where(t => t.Id == id || among?.Invoke(t) != false).ToList();
-        var i = visible.FindIndex(t => t.Id == id);
-        if (i < 0 || i + delta < 0 || i + delta >= visible.Count) return false;
-        var neighbor = visible[i + delta].Id;
+        if (visible.Find(t => t.Id == id) is not { } task || Neighbor(visible, task, delta) is not { } neighbor) return false;
 
-        ids.Remove(id);
-        ids.Insert(ids.IndexOf(neighbor) + (delta > 0 ? 1 : 0), id);
+        MoveNextTo(ids, id, neighbor.Id, delta);
         OnChanged();
         return true;
     }
@@ -584,15 +609,8 @@ public sealed class TaskService(TaskData data, BusinessDayCalendar calendar, Tim
     public bool GroupPlannedByProject(Func<TaskItem, bool>? among = null)
     {
         if (PlanSource() is not { } ids) return false;
-        var slots = new List<int>();
-        for (var i = 0; i < ids.Count; i++)
-            if (Find(ids[i]) is { } t && IsPlannedNow(t) && among?.Invoke(t) != false) slots.Add(i);
-
-        var current = slots.Select(i => Get(ids[i])).ToList();
-        var grouped = ByProject(current);
-        if (grouped.SequenceEqual(current)) return false;
-
-        for (var n = 0; n < slots.Count; n++) ids[slots[n]] = grouped[n].Id;
+        if (!GroupInPlace(ids, id => Find(id) is { } t && IsPlannedNow(t) && among?.Invoke(t) != false ? t : null, t => t.Id))
+            return false;
         OnChanged();
         return true;
     }

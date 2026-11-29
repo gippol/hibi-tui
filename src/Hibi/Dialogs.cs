@@ -111,14 +111,7 @@ internal static class Dialogs
                 Width = Dim.Fill(1),
                 Text = projects.Count > 0 ? "↓: 既存から選ぶ（入力中の文字で絞り込み）" : "（新しいプロジェクト名を入力。空でもOK）",
             };
-            projectField.KeyDown += (_, key) =>
-            {
-                if (key != Key.CursorDown || projects.Count == 0) return;
-                key.Handled = true;
-                if (Choose(app, "プロジェクトを選ぶ", projects, projectField.Text) is not { } chosen) return;
-                projectField.Text = chosen;
-                projectField.MoveEnd();
-            };
+            ChooseOnDown(app, projectField, "プロジェクトを選ぶ", projects);
             var activityField = new TextField { X = 14, Y = 4, Width = Dim.Fill(1), Text = activity ?? "" };
             var activityHint = new Label
             {
@@ -127,14 +120,7 @@ internal static class Dialogs
                 Width = Dim.Fill(1),
                 Text = activities.Count > 0 ? "設計・会議など（空でもOK）。↓: 既存から選ぶ（最近使った順）" : "設計・会議など（新しい名前を入力。空でもOK）",
             };
-            activityField.KeyDown += (_, key) =>
-            {
-                if (key != Key.CursorDown || activities.Count == 0) return;
-                key.Handled = true;
-                if (Choose(app, "作業分類を選ぶ", activities, activityField.Text) is not { } chosen) return;
-                activityField.Text = chosen;
-                activityField.MoveEnd();
-            };
+            ChooseOnDown(app, activityField, "作業分類を選ぶ", activities);
             var dueField = new TextField { X = 14, Y = 7, Width = 12, Text = dueText };
             var dueHint = new Label { X = 27, Y = 7, Text = "yyyy-MM-dd（空: 期限なし）" };
             var prioritySelector = new OptionSelector
@@ -244,14 +230,27 @@ internal static class Dialogs
         return Confirm(app, "新しい作業分類", $"新しい作業分類「{name}」を作りますか？", "作る", "戻る") ? name : null;
     }
 
-    /// <summary>
-    /// 既存のプロジェクト（や作業分類）から1つ選ぶ。<paramref name="filter"/> を含むものだけ出す（該当なしなら全部）。
-    /// キャンセルなら null。
-    /// </summary>
     /// <summary>一覧から1つ選んでもらい、その番号を返す（キャンセルなら null）。</summary>
     public static int? Pick(IApplication app, string title, IReadOnlyList<string> items) =>
         Choose(app, title, items, null) is { } chosen ? items.ToList().IndexOf(chosen) : null;
 
+    /// <summary>入力欄で ↓ を押したら <paramref name="names"/> から選んでもらい、欄に入れる（今の文字で絞り込む）。</summary>
+    private static void ChooseOnDown(IApplication app, TextField field, string title, IReadOnlyList<string> names)
+    {
+        field.KeyDown += (_, key) =>
+        {
+            if (key != Key.CursorDown || names.Count == 0) return;
+            key.Handled = true;
+            if (Choose(app, title, names, field.Text) is not { } chosen) return;
+            field.Text = chosen;
+            field.MoveEnd();
+        };
+    }
+
+    /// <summary>
+    /// 既存のプロジェクト（や作業分類）から1つ選ぶ。<paramref name="filter"/> を含むものだけ出す（該当なしなら全部）。
+    /// キャンセルなら null。
+    /// </summary>
     private static string? Choose(IApplication app, string title, IReadOnlyList<string> names, string? filter)
     {
         var candidates = string.IsNullOrWhiteSpace(filter)
@@ -403,57 +402,54 @@ internal static class Dialogs
         }
     }
 
-    public static void AskDateTime(IApplication app, string title, string prompt, DateTimeOffset initial,
-        Action<DateTimeOffset> apply)
+    /// <summary>
+    /// 1行の欄に入れてもらい、<paramref name="accept"/> で読んだ値を返す（キャンセルなら null）。
+    /// <paramref name="accept"/> が <see cref="FormatException"/> か <see cref="ArgumentException"/> を投げたら、
+    /// そのメッセージを出して、入れたままの状態で出し直す。
+    /// </summary>
+    private static T? Ask<T>(IApplication app, string title, string prompt, string initial, string button,
+        Func<string, T> accept) where T : struct
     {
-        var text = initial.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        var text = initial;
         while (true)
         {
             using var d = new Dialog { Title = title, Width = 50, Height = 10 };
             var field = new TextField { X = 1, Y = 1, Width = Dim.Fill(1), Text = text };
             d.Add(new Label { X = 1, Y = 0, Text = prompt }, field);
             field.SetFocus();
-            if (Show(app, d, [Ok, Cancel], field) != 0) return;
+            if (Show(app, d, [button, Cancel], field) != 0) return null;
 
             text = field.Text;
-            if (!DateTime.TryParseExact(text.Trim(), "yyyy-MM-dd H:mm", CultureInfo.InvariantCulture,
-                    DateTimeStyles.None, out var dt))
-            {
-                Error(app, "yyyy-MM-dd HH:mm の形で入力してください。");
-                continue;
-            }
             try
             {
-                apply(new DateTimeOffset(dt, TimeZoneInfo.Local.GetUtcOffset(dt)));
-                return;
+                return accept(text.Trim());
             }
-            catch (ArgumentException ex)
+            catch (Exception ex) when (ex is FormatException or ArgumentException)
             {
                 Error(app, ex.Message);
             }
         }
     }
 
+    public static void AskDateTime(IApplication app, string title, string prompt, DateTimeOffset initial,
+        Action<DateTimeOffset> apply) =>
+        Ask(app, title, prompt, initial.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), Ok, text =>
+        {
+            if (!DateTime.TryParseExact(text, "yyyy-MM-dd H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+                throw new FormatException("yyyy-MM-dd HH:mm の形で入力してください。");
+            var at = new DateTimeOffset(dt, TimeZoneInfo.Local.GetUtcOffset(dt));
+            apply(at);
+            return at;
+        });
+
     // ---------- 月の入力（月報） ----------
 
     /// <summary>年月（yyyy-MM）を入れてもらう。その月の1日を返す。キャンセルなら null。</summary>
-    public static DateOnly? AskMonth(IApplication app, string title, DateOnly initial)
-    {
-        var text = initial.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-        while (true)
-        {
-            using var d = new Dialog { Title = title, Width = 50, Height = 10 };
-            var field = new TextField { X = 1, Y = 1, Width = Dim.Fill(1), Text = text };
-            d.Add(new Label { X = 1, Y = 0, Text = "対象の月（yyyy-MM）" }, field);
-            field.SetFocus();
-            if (Show(app, d, ["出力", Cancel], field) != 0) return null;
-
-            text = field.Text;
-            if (DateOnly.TryParseExact(text.Trim(), "yyyy-M", CultureInfo.InvariantCulture, DateTimeStyles.None, out var m))
-                return m;
-            Error(app, "yyyy-MM の形で入力してください（例: 2026-11）。");
-        }
-    }
+    public static DateOnly? AskMonth(IApplication app, string title, DateOnly initial) =>
+        Ask(app, title, "対象の月（yyyy-MM）", initial.ToString("yyyy-MM", CultureInfo.InvariantCulture), "出力", text =>
+            DateOnly.TryParseExact(text, "yyyy-M", CultureInfo.InvariantCulture, DateTimeStyles.None, out var m)
+                ? m
+                : throw new FormatException("yyyy-MM の形で入力してください（例: 2026-11）。"));
 
     // ---------- 設定（config.json） ----------
 
@@ -599,32 +595,20 @@ internal static class Dialogs
 
     /// <summary>業務日（yyyy-MM-dd）を入れてもらう。<paramref name="max"/> より後は受け付けない。キャンセルなら null。</summary>
     public static DateOnly? AskDay(IApplication app, string title, DateOnly initial, DateOnly max,
-        string prompt = "対象の業務日（yyyy-MM-dd）")
-    {
-        var text = BusinessDayCalendar.Key(initial);
-        while (true)
-        {
-            using var d = new Dialog { Title = title, Width = 50, Height = 10 };
-            var field = new TextField { X = 1, Y = 1, Width = Dim.Fill(1), Text = text };
-            d.Add(new Label { X = 1, Y = 0, Text = prompt }, field);
-            field.SetFocus();
-            if (Show(app, d, [Ok, Cancel], field) != 0) return null;
+        string prompt = "対象の業務日（yyyy-MM-dd）") =>
+        Ask(app, title, prompt, BusinessDayCalendar.Key(initial), Ok, text =>
+            !DateOnly.TryParseExact(text, "yyyy-M-d", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+                ? throw new FormatException("yyyy-MM-dd の形で入力してください（例: 2026-11-06）。")
+                : day > max ? throw new ArgumentException("未来の日付は指定できません。")
+                : day);
 
-            text = field.Text;
-            if (!DateOnly.TryParseExact(text.Trim(), "yyyy-M-d", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
-                Error(app, "yyyy-MM-dd の形で入力してください（例: 2026-11-06）。");
-            else if (day > max)
-                Error(app, "未来の日付は指定できません。");
-            else
-                return day;
-        }
-    }
+    /// <summary>`タイトル  #プロジェクト/作業分類` の形（プロジェクトがなければタイトルだけ）。</summary>
+    private static string TitleWithProject(TaskItem t) => t.ProjectLabel is { } p ? $"{t.Title}  #{p}" : t.Title;
 
     // ---------- 日報の出力: 明日の予定とふり返り（F-R-02〜04, F-R-08） ----------
 
-    /// <summary>明日の予定を選び、ふり返り（課題・学び・所感）を見直す。キャンセルなら null。</summary>
     /// <summary>
-    /// 日報を出す前のダイアログ。<paramref name="view"/> は「その日の作業」を出すのに使う
+    /// 日報を出す前のダイアログ。明日の予定を選び、ふり返り（課題・学び・所感）を見直す。キャンセルなら null。<paramref name="view"/> は「その日の作業」を出すのに使う
     /// （古い日ならアーカイブを読み足したもの。<see cref="TaskArchive.ViewFrom"/>）。変えるのは <paramref name="service"/> だけ。
     /// </summary>
     public static ReportInput? PrepareReport(IApplication app, TaskService service, TaskService view, DateOnly day)
@@ -683,7 +667,7 @@ internal static class Dialogs
         void Reload()
         {
             rows.Clear();
-            foreach (var t in tasks) rows.Add(t.ProjectLabel is { } p ? $"{t.Title}  #{p}" : t.Title);
+            foreach (var t in tasks) rows.Add(TitleWithProject(t));
             for (var i = 0; i < tasks.Count; i++)
                 list.Source!.SetMark(i, chosen.Contains(tasks[i].Id));
             list.SetNeedsDraw();
@@ -698,7 +682,7 @@ internal static class Dialogs
             workedRows.Clear();
             foreach (var t in worked)
             {
-                var title = t.ProjectLabel is { } p ? $"{t.Title}  #{p}" : t.Title;
+                var title = TitleWithProject(t);
                 var done = t.CompletedAt is { } c && view.Calendar.DayOf(c) == day ? "完了 " : "";
                 var slots = ReportGenerator.TimeSlots(view.LogsIn(t, day, day));
                 workedRows.Add($"{done}{title} — {DurationFormat.Short(view.DurationOn(t, day))}{(slots.Length > 0 ? $"（{slots}）" : "")}");

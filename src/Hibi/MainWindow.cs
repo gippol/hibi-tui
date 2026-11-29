@@ -22,6 +22,9 @@ internal sealed class MainWindow : Window
     /// <summary>詳細欄の、メモより上の行数（タイトル〜累計の7行・空行・「メモ」の見出し）。</summary>
     private const int DetailHeaderLines = 9;
 
+    /// <summary>詳細欄を出しているときの、一覧の幅（%）。</summary>
+    private const int ListWidthPercent = 55;
+
     private const string FooterText = "?:ヘルプ  a:追加  Enter/1〜9:開始/停止  d:完了  /:絞込  r:日報  ^O:日報を見る  q:終了";
 
     private readonly IApplication _app;
@@ -82,7 +85,7 @@ internal sealed class MainWindow : Window
             Title = "タスク",
             X = 0,
             Y = 0,
-            Width = Dim.Percent(55),
+            Width = Dim.Percent(ListWidthPercent),
             Height = Dim.Fill(1),
         };
         _list = new ShortcutListView
@@ -239,7 +242,7 @@ internal sealed class MainWindow : Window
         }
 
         // 手で保留にしたもの・長く触っていないものは [保留] に分ける。ふだんはたたんでおき、件数だけ出す
-        var open = _service.OpenTasks().Where(t => !_plannedIds.Contains(t.Id) && IsShown(t)).ToList();
+        var open = _service.OpenTasks().Where(IsInOpenSections).ToList();
         var held = open.Where(IsHeld).ToList();
 
         AddHeader("[未完了]");
@@ -248,8 +251,7 @@ internal sealed class MainWindow : Window
 
         if (held.Count > 0)
         {
-            // 絞り込み中は探しているものが隠れないように開いて出す
-            var expanded = _showStale || _filter is not null;
+            var expanded = HeldExpanded;
             var why = _config.StaleTaskDays > 0 ? $"手で保留・{_config.StaleTaskDays}日以上触っていない" : "手で保留";
             AddHeader($"[保留 {held.Count}件（{why}）]" +
                       (_filter is not null ? "" : expanded ? "  h: たたむ" : "  h: 開く"));
@@ -274,6 +276,12 @@ internal sealed class MainWindow : Window
     }
 
     private bool IsShown(TaskItem t) => TaskFilter.Matches(t, _filter);
+
+    /// <summary>[未完了] か [保留] に出る（[今日の予定] には出ていない）、絞り込みに当たるタスク。</summary>
+    private bool IsInOpenSections(TaskItem t) => !_plannedIds.Contains(t.Id) && IsShown(t);
+
+    /// <summary>[保留] を開いて出しているか。絞り込み中は探しているものが隠れないように開く。</summary>
+    private bool HeldExpanded => _showStale || _filter is not null;
 
     private bool IsHeld(TaskItem t) => _service.IsOnHold(t, _config.StaleTaskDays);
 
@@ -454,12 +462,8 @@ internal sealed class MainWindow : Window
         // 1〜9: その番号のタスクを選んで、タイマーを開始 / 停止
         if (key.AsRune.Value is >= '1' and <= '9' && key.AsRune.Value - '1' is var n && n < _numbered.Count)
         {
-            var target = _numbered[n];
-            Run(() =>
-            {
-                _list.Value = _rowTasks.IndexOf(target);
-                _service.Toggle(target.Id);
-            });
+            _list.Value = _rowTasks.IndexOf(_numbered[n]);
+            Run(ToggleTimer);
             return true;
         }
 
@@ -638,7 +642,7 @@ internal sealed class MainWindow : Window
     private void ApplyDetailVisibility()
     {
         _detailFrame.Visible = _showDetail;
-        _listFrame.Width = _showDetail ? Dim.Percent(55) : Dim.Fill();
+        _listFrame.Width = _showDetail ? Dim.Percent(ListWidthPercent) : Dim.Fill();
     }
 
     private void ClosePreview()
@@ -680,7 +684,7 @@ internal sealed class MainWindow : Window
             return;
         }
         var held = IsHeld(t);
-        _service.MoveOpen(t.Id, delta, o => !_plannedIds.Contains(o.Id) && IsShown(o) && IsHeld(o) == held);
+        _service.MoveOpen(t.Id, delta, o => IsInOpenSections(o) && IsHeld(o) == held);
     }
 
     /// <summary>
@@ -690,8 +694,7 @@ internal sealed class MainWindow : Window
     private void GroupByProject()
     {
         _service.GroupPlannedByProject(IsShown);
-        var heldShown = _showStale || _filter is not null;
-        _service.GroupOpenByProject(t => !_plannedIds.Contains(t.Id) && IsShown(t) && (heldShown || !IsHeld(t)));
+        _service.GroupOpenByProject(t => IsInOpenSections(t) && (HeldExpanded || !IsHeld(t)));
     }
 
     /// <summary>選んでいる未完了タスクの優先度を1段上げ下げする。端なら何もしない。</summary>
@@ -721,8 +724,7 @@ internal sealed class MainWindow : Window
     private void StartFromTime()
     {
         if (Selected is not { } t) return;
-        if (t.IsCompleted)
-            throw new InvalidOperationException("完了したタスクのタイマーは開始できません。");
+        TaskService.RequireStartable(t); // 時刻を聞く前に知らせる
 
         var now = _service.Now;
         var running = _service.Running;
@@ -812,20 +814,30 @@ internal sealed class MainWindow : Window
         // ファイルに書けなくても、貼り付けには使えるように先にコピーしておく。
         var copied = CopyToClipboard(markdown);
         var copyNote = copied ? "クリップボードにもコピーしました" : "クリップボードにはコピーできませんでした";
+        if (WriteReport("日報", () => ReportWriter.Write(_config.ReportDirectoryPath, day, markdown), copyNote) is { } path)
+            Dialogs.Info(_app, "日報を出力しました", $"{path}\n{copyNote}");
+        else if (!copied)
+        {
+            // ファイルにもクリップボードにも出せなかったなら日報は出ていないので、選んだ予定とふり返りも元に戻す。
+            _service.SetTomorrow(day, previousTomorrow);
+            _service.SetNotes(day, previousNotes);
+        }
+    }
+
+    /// <summary>
+    /// 報告のファイルを書いてパスを返す。書けなければ「<paramref name="kind"/>を保存できませんでした」と知らせて null
+    /// （<paramref name="note"/> があれば、その下に添える）。
+    /// </summary>
+    private string? WriteReport(string kind, Func<string> write, string? note = null)
+    {
         try
         {
-            var path = ReportWriter.Write(_config.ReportDirectoryPath, day, markdown);
-            Dialogs.Info(_app, "日報を出力しました", $"{path}\n{copyNote}");
+            return write();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // ファイルにもクリップボードにも出せなかったなら日報は出ていないので、選んだ予定とふり返りも元に戻す。
-            if (!copied)
-            {
-                _service.SetTomorrow(day, previousTomorrow);
-                _service.SetNotes(day, previousNotes);
-            }
-            Dialogs.Error(_app, $"日報を保存できませんでした: {ex.Message}\n{copyNote}");
+            Dialogs.Error(_app, $"{kind}を保存できませんでした: {ex.Message}" + (note is null ? "" : $"\n{note}"));
+            return null;
         }
     }
 
@@ -848,15 +860,8 @@ internal sealed class MainWindow : Window
 
         if (ReportView(ReportPeriod.MonthOf(month).From) is not { } view) return;
         var markdown = ReportGenerator.GenerateMonthly(view, month);
-        try
-        {
-            var path = ReportWriter.WriteMonthly(_config.ReportDirectoryPath, month, markdown);
+        if (WriteReport("月報", () => ReportWriter.WriteMonthly(_config.ReportDirectoryPath, month, markdown)) is { } path)
             Dialogs.Info(_app, "月報を出力しました", path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Dialogs.Error(_app, $"月報を保存できませんでした: {ex.Message}");
-        }
     }
 
     private void OutputWeeklyReport()
@@ -868,16 +873,9 @@ internal sealed class MainWindow : Window
         var week = ReportPeriod.WeekOf(day);
         if (ReportView(week.From) is not { } view) return;
         var markdown = ReportGenerator.GenerateWeekly(view, day);
-        try
-        {
-            var path = ReportWriter.WriteWeekly(_config.ReportDirectoryPath, week, markdown);
+        if (WriteReport("週報", () => ReportWriter.WriteWeekly(_config.ReportDirectoryPath, week, markdown)) is { } path)
             Dialogs.Info(_app, "週報を出力しました",
                 $"{BusinessDayCalendar.Key(week.From)} 〜 {BusinessDayCalendar.Key(week.To)}\n{path}");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Dialogs.Error(_app, $"週報を保存できませんでした: {ex.Message}");
-        }
     }
 
     // ---------- アーカイブ ----------
