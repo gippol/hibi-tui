@@ -25,7 +25,7 @@ internal sealed class MainWindow : Window
     /// <summary>詳細欄を出しているときの、一覧の幅（%）。</summary>
     private const int ListWidthPercent = 55;
 
-    private const string FooterText = "?:ヘルプ  a:追加  Enter/1〜9:開始/停止  d:完了  /:絞込  r:日報  ^O:日報を見る  q:終了";
+    private const string FooterText = "?:ヘルプ  a:追加  Enter/1〜9:開始/停止  0:停止  d:完了  /:絞込  r:日報  ^O:日報を見る  q:終了";
 
     private readonly IApplication _app;
     private readonly TaskService _service;
@@ -467,6 +467,13 @@ internal sealed class MainWindow : Window
             return true;
         }
 
+        // 0: 計測中のタイマーを止める（どのタスクを選んでいても。動いていなければ何もしない）
+        if (key.AsRune.Value == '0')
+        {
+            if (_service.Running is not null) Run(_service.Stop);
+            return true;
+        }
+
         Action? action =
             key.AsRune.Value == '/' ? OpenFilter
             : key.AsRune.Value == '?' ? () => Dialogs.Help(_app, HelpText)
@@ -510,6 +517,7 @@ internal sealed class MainWindow : Window
           e              編集（タイトル・プロジェクト・作業分類・期限・優先度・メモ）
           Enter          タイマーを開始 / 停止
           1〜9           その番号のタスクのタイマーを開始 / 停止（未完了のタスクに上から番号が付く）
+          0              動いているタイマーを停止
           Shift+Enter    さかのぼって開始（9:30 / -15 などの時刻から）
           d              完了にする / 完了を取り消す
           t              作業記録を修正
