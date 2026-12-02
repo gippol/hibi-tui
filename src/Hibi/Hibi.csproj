@@ -16,6 +16,11 @@
     <!-- コマンド名は hibi -->
     <AssemblyName>hibi</AssemblyName>
     <RootNamespace>Hibi</RootNamespace>
+    <!-- 最新のコード品質ルールを有効化 -->
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <!-- コードスタイル（IDExxxx）もビルド・解析対象に含める -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
 	<PackageId>gippol.hibi-tui</PackageId>
   </PropertyGroup>
 
