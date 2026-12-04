@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -334,24 +335,85 @@ public partial class MainWindow : Window
             ShowStatus("日報をクリップボードにコピーしました（ファイルには保存できませんでした）");
     }
 
-    /// <summary>止め忘れ: 長く動いたままのタイマーがあれば、見積もりの分だけ計測して止めるか聞く。</summary>
+    /// <summary>止め忘れ: 長く動いたままのタイマーがあれば、止めた時刻を聞く。</summary>
     private void CheckForgottenTimer()
     {
         if (_service.Running is not { } r) return;
-        var elapsed = _service.Now - r.Log.Start;
-        if (elapsed < _config.ForgottenTimerWarning) return;
+        if (_service.Now - r.Log.Start < _config.ForgottenTimerWarning) return;
+        AskStopAt(forgotten: true);
+    }
 
-        var minutes = r.Task.EstimateMinutes ?? Estimate.Default;
-        // 見積もりが経過時間より長いときは、今で止める（未来の時刻では止められない）
-        var byEstimate = r.Log.Start + TimeSpan.FromMinutes(minutes);
-        var end = byEstimate < _service.Now ? byEstimate : _service.Now;
-        var how = end == byEstimate ? $"見積もり（{Estimate.Format(minutes)}）の分だけ計測したことにして、{end:M/d HH:mm} で止める" : "今の時刻で止める";
-        var answer = MessageBox.Show(this,
-            $"「{r.Task.Title}」のタイマーが {(int)elapsed.TotalHours} 時間以上動いています。止め忘れていませんか？\n\n" +
-            $"はい: {how}\n" +
-            "いいえ: このまま計測を続ける",
-            "止め忘れ", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
-        if (answer == MessageBoxResult.Yes) Try(() => _service.StopAt(end));
+    // ---------- 作業時間（T: 作業記録を直す / Shift+Space: 時刻を指定して開始・止める） ----------
+
+    /// <summary>窓の持ち主: 見渡す画面が出ていればそれ、フォーカス中なら小窓。</summary>
+    private Window DialogOwner() => IsVisible ? this : _focus is { IsVisible: true } f ? f : this;
+
+    internal void EditWorkLogs(TaskItem task)
+    {
+        if (!task.IsCompleted) _selectedId = task.Id;
+        new WorkLogWindow(_service, task) { Owner = DialogOwner() }.ShowDialog();
+    }
+
+    /// <summary>計測中のタスクなら止める時刻を、そうでなければ始めた時刻を聞く。</summary>
+    internal void StartOrStopAt(TaskItem task)
+    {
+        if (task.IsRunning) AskStopAt(forgotten: false);
+        else AskStartAt(task);
+    }
+
+    private void Ask(TimeAsk ask) => new TimeAskWindow(ask, () => _service.Now) { Owner = DialogOwner() }.ShowDialog();
+
+    /// <summary>時刻の入力欄に入れる形。今日なら時刻だけ。</summary>
+    private static string TimeInput(DateTimeOffset at, DateTimeOffset now) =>
+        at.ToString(at.Date == now.Date ? "HH:mm" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    private static string Ago(DateTimeOffset at, DateTimeOffset now) =>
+        now - at < TimeSpan.FromMinutes(1) ? "今" : Estimate.Format((int)(now - at).TotalMinutes) + "前";
+
+    private void AskStartAt(TaskItem task)
+    {
+        if (task.IsCompleted) return;
+        _selectedId = task.Id;
+        var now = _service.Now;
+        var choices = new List<TimeChoice>();
+        if (_service.LatestEnd(_service.Running?.Log) is { } le && le.At < now && now - le.At <= TimeSpan.FromHours(12))
+            choices.Add(new($"前の作業の終わり {le.At:HH:mm}", TimeInput(le.At, now)));
+        choices.AddRange([new("5分前", "-5"), new("15分前", "-15"), new("30分前", "-30"), new("1時間前", "-60")]);
+        var other = _service.Running is { } r && r.Task != task ? r.Task : null;
+        Ask(new TimeAsk(
+            "さかのぼって開始",
+            "何時から始めましたか？",
+            $"「{task.Title}」" + (other is null ? "" : $"\n計測中の「{other.Title}」は、この時刻で止まります。"),
+            "開始時刻",
+            choices[0].Text,
+            choices,
+            at => $"{at:M/d HH:mm} から計測する（{Ago(at, _service.Now)}）",
+            at => _service.StartAt(task.Id, at),
+            "この時刻から開始"));
+    }
+
+    private void AskStopAt(bool forgotten)
+    {
+        if (_service.Running is not { } r) return;
+        var now = _service.Now;
+        var start = r.Log.Start;
+        var byEstimate = start + TimeSpan.FromMinutes(r.Task.EstimateMinutes ?? Estimate.Default);
+        var choices = new List<TimeChoice> { new($"今 {now:HH:mm}", TimeInput(now, now)) };
+        if (byEstimate < now) choices.Add(new($"見積もりの分 {byEstimate:HH:mm}", TimeInput(byEstimate, now)));
+        choices.AddRange([new("5分前", "-5"), new("15分前", "-15"), new("30分前", "-30")]);
+        Ask(new TimeAsk(
+            forgotten ? "止め忘れ" : "時刻を指定して止める",
+            forgotten ? "止め忘れていませんか？" : "何時に止めましたか？",
+            forgotten
+                ? $"「{r.Task.Title}」のタイマーが {Estimate.Format((int)(now - start).TotalMinutes)} 動いています（{start:M/d HH:mm} から）。止めた時刻を入れてください。"
+                : $"「{r.Task.Title}」を {start:M/d HH:mm} から計測中",
+            "終了時刻",
+            TimeInput(forgotten && byEstimate < now ? byEstimate : now, now),
+            choices,
+            at => at <= start ? "開始より前の時刻です" : $"{at:M/d HH:mm} で止める（計測 {Estimate.Format((int)(at - start).TotalMinutes)}）",
+            at => _service.StopAt(at),
+            "この時刻で止める",
+            forgotten ? "このまま続ける" : "キャンセル"));
     }
 
     // ---------- ほかのウィンドウ ----------
@@ -517,14 +579,16 @@ public partial class MainWindow : Window
             case Key.Down or Key.J: MoveSelection(0, 1); break;
             case Key.Left or Key.H: MoveSelection(-1, 0); break;
             case Key.Right or Key.L: MoveSelection(1, 0); break;
+            case Key.Space when task is not null && (Keyboard.Modifiers & ModifierKeys.Shift) != 0: StartOrStopAt(task); break;
             case Key.Space when task is not null: ToggleTimer(task); break;
+            case Key.T when task is not null: EditWorkLogs(task); break;
             case Key.D when task is not null: ToggleDone(task); break;
             case Key.S when task is not null: OpenCapture(CaptureMode.Split, task); break;
             case Key.M when task is not null: OpenPicker(PickKind.Goal, task); break;
             case Key.P when task is not null: OpenPicker(PickKind.Project, task); break;
             case Key.E or Key.Enter when task is not null: OpenCapture(CaptureMode.Edit, task); break;
             case Key.Delete or Key.X when task is not null: Delete(task); break;
-            case Key.Space or Key.D or Key.S or Key.M or Key.P or Key.E or Key.Enter or Key.Delete or Key.X: break;
+            case Key.Space or Key.T or Key.D or Key.S or Key.M or Key.P or Key.E or Key.Enter or Key.Delete or Key.X: break;
             default: return false;
         }
         return true;
@@ -702,7 +766,12 @@ public partial class MainWindow : Window
     private void OnRowMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (TaskOf(sender) is { IsCompleted: false } t) Select(t.Id);
-        if (e.ClickCount == 2 && TaskOf(sender) is { IsCompleted: false } edit) OpenCapture(CaptureMode.Edit, edit);
+        if (e.ClickCount == 2 && TaskOf(sender) is { } edit)
+        {
+            // 完了したタスクは書き直せないので、作業記録を開く
+            if (edit.IsCompleted) EditWorkLogs(edit);
+            else OpenCapture(CaptureMode.Edit, edit);
+        }
         Keyboard.Focus(this);
     }
 
@@ -744,6 +813,8 @@ public partial class MainWindow : Window
     private void OnReport(object sender, RoutedEventArgs e) => Report();
 
     private void OnStop(object sender, RoutedEventArgs e) => _service.Stop();
+
+    private void OnStopAt(object sender, RoutedEventArgs e) => AskStopAt(forgotten: false);
 
     private void OnShowFocus(object sender, RoutedEventArgs e) => ShowFocus();
 

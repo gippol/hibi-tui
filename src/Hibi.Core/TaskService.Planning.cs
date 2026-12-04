@@ -1,5 +1,8 @@
 namespace Hibi.Core;
 
+/// <summary><see cref="Log"/> が、<see cref="Task"/> の作業記録 <see cref="With"/> と重なる。</summary>
+public sealed record LogOverlap(WorkLog Log, TaskItem Task, WorkLog With);
+
 /// <summary>hibi-desktop の予定（今日・今週・あとで）・見積もり・まとまり。</summary>
 public sealed partial class TaskService
 {
@@ -231,6 +234,31 @@ public sealed partial class TaskService
         OnChanged();
         return null;
     }
+
+    /// <summary>
+    /// <paramref name="logs"/>（<paramref name="id"/> のタスクの作業記録にするつもりのもの）が、
+    /// ほかのタスクの作業記録や、<paramref name="logs"/> どうしで重なるところ。計測中の記録は今までとみなす。分単位で比べる。
+    /// </summary>
+    public IReadOnlyList<LogOverlap> OverlapsOf(Guid id, IReadOnlyList<WorkLog> logs)
+    {
+        var task = Get(id);
+        var now = Now;
+        var result = new List<LogOverlap>();
+        for (var i = 0; i < logs.Count; i++)
+        {
+            foreach (var t in Data.Tasks.Where(t => t != task))
+                result.AddRange(t.WorkLogs.Where(l => Overlaps(l, logs[i], now)).Select(l => new LogOverlap(logs[i], t, l)));
+            for (var j = i + 1; j < logs.Count; j++)
+                if (Overlaps(logs[i], logs[j], now)) result.Add(new LogOverlap(logs[j], task, logs[i]));
+        }
+        return result;
+    }
+
+    /// <summary>分単位で重なるか（画面は分までしか見せないので、同じ分に終わって始まったものは重ならないとみる）。</summary>
+    private static bool Overlaps(WorkLog a, WorkLog b, DateTimeOffset now) =>
+        Minute(a.Start) < Minute(b.End ?? now) && Minute(b.Start) < Minute(a.End ?? now);
+
+    private static DateTimeOffset Minute(DateTimeOffset t) => t.AddTicks(-(t.Ticks % TimeSpan.TicksPerMinute));
 
     // ---------- helpers ----------
 

@@ -420,6 +420,9 @@ public sealed partial class TaskService(TaskData data, BusinessDayCalendar calen
         if (running is { } r && r.Task != task && start <= r.Log.Start)
             throw new ArgumentException(
                 $"「{r.Task.Title}」を {r.Log.Start:HH:mm} から計測中です。それより後の時刻にしてください。");
+        // 時刻は分までしか入れられないので、前の記録が終わった分の中の時刻なら、その終わりから始める
+        if (LatestEnd(except: running?.Log) is { } last && start < last.At && SameMinute(start, last.At))
+            start = last.At;
         if (LatestEnd(except: running?.Log) is { } end && start < end.At)
             throw new ArgumentException(
                 $"「{end.Task.Title}」の作業記録（{end.At:HH:mm} まで）と重なります。{end.At:HH:mm} 以降にしてください。");

@@ -199,3 +199,50 @@ public sealed class SuggestVm : Observable
     public bool HasColor => Color is not null;
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
 }
+
+/// <summary>作業記録の編集の1行。日付・開始・終了を書き換えると <see cref="Edited"/>。</summary>
+public sealed class WorkLogRowVm : Observable
+{
+    private string _date = "";
+    private string _start = "";
+    private string _end = "";
+    private string _info = "";
+    private bool _isError;
+    private bool _focusMe;
+
+    public event Action? Edited;
+
+    public string Date { get => _date; set => Edit(ref _date, value); }
+    public string Start { get => _start; set => Edit(ref _start, value); }
+
+    public string End
+    {
+        get => _end;
+        set
+        {
+            Edit(ref _end, value);
+            Raise(nameof(IsOpen));
+        }
+    }
+
+    /// <summary>終了が空（計測中）。</summary>
+    public bool IsOpen => string.IsNullOrWhiteSpace(_end);
+
+    /// <summary>この行の長さ、または読めない理由。</summary>
+    public string Info { get => _info; set => Set(ref _info, value); }
+
+    public bool IsError { get => _isError; set => Set(ref _isError, value); }
+
+    public bool FocusMe { get => _focusMe; set => Set(ref _focusMe, value); }
+
+    private void Edit(ref string field, string value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    {
+        if (field == value) return;
+        field = value;
+        Raise(name);
+        Edited?.Invoke();
+    }
+}
+
+/// <summary>時刻を聞く窓の、すぐ入れられる候補。</summary>
+public sealed record TimeChoice(string Label, string Text);

@@ -129,7 +129,9 @@ public partial class FocusWindow : Window
         {
             switch (key)
             {
+                case Key.Space when task is not null && (Keyboard.Modifiers & ModifierKeys.Shift) != 0: _main.StartOrStopAt(task); break;
                 case Key.Space: Toggle(); break;
+                case Key.T when task is not null: _main.EditWorkLogs(task); break;
                 case Key.D: CompleteNext(); break;
                 case Key.S: Split(); break;
                 case Key.A: _main.OpenCapture(CaptureMode.Add); break;

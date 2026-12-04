@@ -5,6 +5,24 @@ namespace Hibi.Desktop;
 
 public static class Behaviors
 {
+    /// <summary>true になったら、その入力欄にフォーカスを移して中身を選ぶ（足した行にすぐ書けるように）。</summary>
+    public static readonly DependencyProperty FocusWhenProperty = DependencyProperty.RegisterAttached(
+        "FocusWhen", typeof(bool), typeof(Behaviors), new PropertyMetadata(false, OnFocusWhen));
+
+    public static bool GetFocusWhen(DependencyObject d) => (bool)d.GetValue(FocusWhenProperty);
+
+    public static void SetFocusWhen(DependencyObject d, bool value) => d.SetValue(FocusWhenProperty, value);
+
+    private static void OnFocusWhen(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is not true || d is not UIElement element) return;
+        element.Dispatcher.BeginInvoke(() =>
+        {
+            element.Focus();
+            if (element is System.Windows.Controls.TextBox box) box.SelectAll();
+        }, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
     /// <summary>true になったら、その要素が見えるところまでスクロールする（キーで選んだ行を見せる）。</summary>
     public static readonly DependencyProperty BringIntoViewWhenProperty = DependencyProperty.RegisterAttached(
         "BringIntoViewWhen", typeof(bool), typeof(Behaviors), new PropertyMetadata(false, OnBringIntoViewWhen));
