@@ -1,0 +1,134 @@
+<Window x:Class="Hibi.Desktop.CaptureWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Hibi.Desktop"
+        Title="さっと追加" Width="700" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Style="{StaticResource DarkWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="OnPreviewKeyDown">
+    <StackPanel Margin="22,18,22,20">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock x:Name="Heading" Text="さっと追加" FontSize="17" FontWeight="Bold" />
+            <TextBlock x:Name="Sub" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="10,0,0,2" />
+        </StackPanel>
+        <TextBlock x:Name="Hint" Text="1行が1タスク。複数行を貼り付けると、まとめて追加できます" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,0,0,8" />
+        <TextBox x:Name="Input" Style="{StaticResource Input}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="260"
+                 VerticalScrollBarVisibility="Auto" TextChanged="OnTextChanged" SelectionChanged="OnSelectionChanged" />
+
+        <!-- 名前の候補（> と # のあと）。↑↓で選んで Tab で入れる -->
+        <Popup x:Name="Suggest" PlacementTarget="{Binding ElementName=Input}" Placement="Relative" AllowsTransparency="True"
+               StaysOpen="True" Focusable="False">
+            <Border Background="{StaticResource Surface2}" BorderBrush="{StaticResource Line2}" BorderThickness="1" CornerRadius="10"
+                    Padding="4" MinWidth="240" MaxWidth="420" Margin="0,0,12,12">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.5" Color="Black" />
+                </Border.Effect>
+                <StackPanel>
+                    <ItemsControl x:Name="SuggestList" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:SuggestVm}">
+                                <Border x:Name="Item" CornerRadius="7" Padding="10,6" Background="Transparent" Cursor="Hand"
+                                        MouseLeftButtonDown="OnSuggestClick">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource Muted}" Margin="16,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                        <Ellipse Width="8" Height="8" Fill="{Binding Color}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                 Visibility="{Binding HasColor, Converter={StaticResource Visible}}" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />
+                                    </DataTrigger>
+                                    <Trigger SourceName="Item" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />
+                                    </Trigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="SuggestHint" FontSize="11" Foreground="{StaticResource Faint}" Margin="10,4,10,4">
+                        <Run Text="↑↓" FontFamily="{StaticResource MonoFont}" /> 選ぶ  <Run Text="Tab" FontFamily="{StaticResource MonoFont}" /> 入れる  <Run Text="Esc" FontFamily="{StaticResource MonoFont}" /> 閉じる
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </Popup>
+        <WrapPanel Margin="0,10,0,0" TextElement.FontSize="12" TextElement.Foreground="{StaticResource Muted}">
+            <TextBlock Margin="0,0,16,4"><Run Text="~30m  ~1h" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> 見積もり（4hまで）</TextBlock>
+            <TextBlock Margin="0,0,16,4"><Run Text="&gt;名前" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> まとまり（スペースは _）</TextBlock>
+            <TextBlock Margin="0,0,16,4"><Run Text="#名前" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> プロジェクト</TextBlock>
+            <TextBlock Margin="0,0,16,4"><Run x:Name="SlotLegend" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> 入れる先</TextBlock>
+        </WrapPanel>
+
+        <Border x:Name="PreviewBox" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10"
+                Padding="8" Margin="0,10,0,0" Visibility="Collapsed">
+            <ItemsControl x:Name="Preview" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:PreviewVm}">
+                        <StackPanel Margin="6,4">
+                            <DockPanel>
+                                <TextBlock Text="{Binding SlotLabel}" FontSize="11" Foreground="{StaticResource Muted}" Width="48" VerticalAlignment="Center" />
+                                <TextBlock x:Name="Est" DockPanel.Dock="Right" Text="{Binding EstimateText}" Style="{StaticResource Est}" Margin="8,0,0,0" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding ProjectText}" FontSize="12" Foreground="{StaticResource Muted}" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" Visibility="{Binding HasProject, Converter={StaticResource Visible}}" />
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Background="{Binding ChipBackground}" Margin="8,0,0,0"
+                                        Visibility="{Binding HasGoal, Converter={StaticResource Visible}}">
+                                    <TextBlock Text="{Binding GoalText}" Foreground="{Binding ChipForeground}" FontSize="11" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding Error}" Foreground="{StaticResource Warn}" FontSize="12" Margin="48,2,0,0"
+                                       Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
+                            <ItemsControl ItemsSource="{Binding Fixes}" Focusable="False" Margin="48,2,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:NameFixVm}">
+                                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                                            <TextBlock Text="{Binding Message}" Foreground="{StaticResource Warn}" FontSize="12" VerticalAlignment="Center" />
+                                            <Button Style="{StaticResource Btn}" Height="24" Padding="10,0" FontSize="12" Margin="10,0,0,0"
+                                                    Content="置き換える" Click="OnFix" Visibility="{Binding CanFix, Converter={StaticResource Visible}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding EstimateWarn}" Value="True">
+                                <Setter TargetName="Est" Property="Foreground" Value="{StaticResource Warn}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <TextBlock x:Name="Error" Foreground="{StaticResource Warn}" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
+
+        <DockPanel Margin="0,16,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,0,12,0">
+                    <Run Text="Ctrl+Enter" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> で確定
+                </TextBlock>
+                <Button Style="{StaticResource Btn}" Content="キャンセル" Click="OnCancel" Margin="0,0,8,0" />
+                <Button x:Name="Ok" Style="{StaticResource PrimaryBtn}" Content="追加" Click="OnOk" IsEnabled="False" />
+            </StackPanel>
+            <StackPanel x:Name="SlotRow" Orientation="Horizontal">
+                <TextBlock Text="入れる先" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <Border Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="9" Padding="3">
+                    <ItemsControl x:Name="SlotOptions" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:SlotOptionVm}">
+                                <Button Style="{StaticResource TabBtn}" Content="{Binding Label}" Tag="{Binding IsSelected}" Click="OnSlot" Height="28"
+                                        ToolTip="{Binding Shortcut}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</Window>

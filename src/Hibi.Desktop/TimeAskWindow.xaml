@@ -1,0 +1,34 @@
+<Window x:Class="Hibi.Desktop.TimeAskWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Hibi.Desktop"
+        Title="hibi" Width="480" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Style="{StaticResource DarkWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterOwner"
+        InputMethod.IsInputMethodEnabled="False" PreviewKeyDown="OnPreviewKeyDown">
+    <StackPanel Margin="22,18,22,20">
+        <TextBlock x:Name="Heading" FontSize="17" FontWeight="Bold" />
+        <TextBlock x:Name="Message" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
+        <TextBox x:Name="Input" Style="{StaticResource Input}" Margin="0,14,0,0" TextChanged="OnTextChanged" />
+        <ItemsControl x:Name="Choices" Focusable="False" Margin="0,8,0,0">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:TimeChoice}">
+                    <Button Style="{StaticResource Btn}" Height="28" Padding="10,0" FontSize="12" FontWeight="Normal" Margin="0,0,6,6"
+                            Content="{Binding Label}" Click="OnChoice" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="Preview" FontSize="13" TextWrapping="Wrap" Margin="2,6,0,0" />
+        <TextBlock FontSize="12" Foreground="{StaticResource Faint}" Margin="2,6,0,0" TextWrapping="Wrap"
+                   Text="9:30（今より後なら前の日）/ -15（15分前）/ 2026-12-05 09:30" />
+        <TextBlock x:Name="Error" Foreground="{StaticResource Warn}" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button x:Name="Cancel" Style="{StaticResource Btn}" Click="OnCancel" Margin="0,0,8,0" />
+            <Button x:Name="Ok" Style="{StaticResource PrimaryBtn}" Click="OnOk" />
+        </StackPanel>
+    </StackPanel>
+</Window>

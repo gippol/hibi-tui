@@ -3,6 +3,8 @@
 タスクを管理して、作業時間を記録し、日報・週報・月報を Markdown で出力する TUI アプリ。
 要件は [docs/requirements.md](docs/requirements.md)。
 
+GUI 版（hibi-desktop）は [docs/desktop.md](docs/desktop.md)。
+
 ## ビルドと配置
 
 ```powershell

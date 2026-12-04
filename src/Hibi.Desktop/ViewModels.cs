@@ -1,0 +1,248 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows.Media;
+using Hibi.Core;
+
+namespace Hibi.Desktop;
+
+public abstract class Observable : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    protected void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return;
+        field = value;
+        Raise(name);
+    }
+
+    protected void Raise(string? name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>まとまりの色。作った順に割り当てる。</summary>
+internal static class GoalPalette
+{
+    private static readonly Color[] Colors =
+    [
+        Color.FromRgb(0x8A, 0xB4, 0xFF), Color.FromRgb(0xFF, 0xB4, 0x54), Color.FromRgb(0xC4, 0x9B, 0xFF),
+        Color.FromRgb(0x5E, 0xD6, 0xC3), Color.FromRgb(0xFF, 0x8F, 0xB1), Color.FromRgb(0xD8, 0xD0, 0x6A),
+    ];
+
+    public static Color Of(TaskService service, Guid goalId)
+    {
+        var i = service.Data.Goals.FindIndex(g => g.Id == goalId);
+        return Colors[Math.Max(0, i) % Colors.Length];
+    }
+
+    public static Color Next(TaskService service) => Colors[service.Data.Goals.Count % Colors.Length];
+
+    public static SolidColorBrush Brush(Color c) => Frozen(new SolidColorBrush(c));
+
+    /// <summary>チップの地（色を薄くしたもの）。</summary>
+    public static SolidColorBrush Tint(Color c) => Frozen(new SolidColorBrush(Color.FromArgb(0x26, c.R, c.G, c.B)));
+
+    private static SolidColorBrush Frozen(SolidColorBrush b)
+    {
+        b.Freeze();
+        return b;
+    }
+}
+
+/// <summary>一覧の1行。</summary>
+public sealed class TaskRowVm(TaskItem task) : Observable
+{
+    private bool _isSelected;
+    private bool _isRunning;
+    private string _spentText = "";
+
+    public TaskItem Task { get; } = task;
+    public Guid Id => Task.Id;
+    public string Title => Task.Title;
+    public bool IsDone => Task.IsCompleted;
+    public string EstimateText => Task.EstimateMinutes is { } e ? "~" + Estimate.Format(e) : "見積もりなし";
+    public bool NoEstimate => Task.EstimateMinutes is null;
+
+    public bool HasGoal { get; init; }
+    public string GoalName { get; init; } = "";
+    public Brush? ChipForeground { get; init; }
+    public Brush? ChipBackground { get; init; }
+    public bool HasProject => Task.Project is not null && !HasGoal;
+    public string ProjectText => "#" + Task.ProjectLabel;
+    public bool CanMoveLeft => PlanSlots.IndexOf(Task.Slot) > 0;
+    public bool CanMoveRight => PlanSlots.IndexOf(Task.Slot) < PlanSlots.All.Count - 1;
+
+    public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+    public bool IsRunning { get => _isRunning; private set => Set(ref _isRunning, value); }
+    public bool IsStopped => !IsRunning;
+    public string SpentText { get => _spentText; private set => Set(ref _spentText, value); }
+
+    /// <summary>計測中かどうかと、かかった時間を今の時刻で出し直す。</summary>
+    public void Tick(TaskService service)
+    {
+        var running = Task.IsRunning;
+        if (running != IsRunning)
+        {
+            IsRunning = running;
+            Raise(nameof(IsStopped));
+        }
+        var spent = service.TotalDuration(Task);
+        SpentText = spent >= TimeSpan.FromMinutes(1) && !Task.IsCompleted ? Estimate.Format((int)spent.TotalMinutes) + " 済" : "";
+    }
+
+    public static TaskRowVm Create(TaskService service, TaskItem task)
+    {
+        var goal = service.FindGoal(task.GoalId);
+        var color = goal is null ? default : GoalPalette.Of(service, goal.Id);
+        var vm = new TaskRowVm(task)
+        {
+            HasGoal = goal is not null,
+            GoalName = goal?.Name ?? "",
+            ChipForeground = goal is null ? null : GoalPalette.Brush(color),
+            ChipBackground = goal is null ? null : GoalPalette.Tint(color),
+        };
+        vm.Tick(service);
+        return vm;
+    }
+}
+
+/// <summary>今日・今週・あとでの1列。</summary>
+public sealed class ColumnVm
+{
+    public required PlanSlot Slot { get; init; }
+    public required string Label { get; init; }
+    public required IReadOnlyList<TaskRowVm> Tasks { get; init; }
+    public required IReadOnlyList<TaskRowVm> Done { get; init; }
+    public int Count => Tasks.Count;
+    public string CountText => $"{Tasks.Count} 件";
+    public required string SumText { get; init; }
+    public bool IsEmpty => Tasks.Count == 0;
+    public bool HasDone => Done.Count > 0;
+    public string DoneHeader => $"今日の完了 {Done.Count} 件";
+
+    public bool IsToday => Slot == PlanSlot.Today;
+    public double CapacityRatio { get; init; }
+    public string CapacityText { get; init; } = "";
+    public string CapacityLabel { get; init; } = "";
+    public bool IsOver { get; init; }
+}
+
+/// <summary>まとまりのカード。Id が null なら「すべて」。</summary>
+public sealed class GoalVm
+{
+    public Guid? Id { get; init; }
+    public required string Name { get; init; }
+    public bool IsAll => Id is null;
+    public bool IsGoal => Id is not null;
+    public bool IsSelected { get; init; }
+    public Brush Color { get; init; } = Brushes.Transparent;
+    public double Ratio { get; init; }
+    public string ProgressText { get; init; } = "";
+    public string RemainingText { get; init; } = "";
+}
+
+public sealed record KeyHint(IReadOnlyList<string> Keys, string Label);
+
+public sealed record KeyGroup(string Name, IReadOnlyList<KeyHint> Keys);
+
+/// <summary>さっと追加の読み取り結果の1行。</summary>
+public sealed class PreviewVm
+{
+    public required string SlotLabel { get; init; }
+    public required string Title { get; init; }
+    public required string EstimateText { get; init; }
+    public bool EstimateWarn { get; init; }
+    public bool HasGoal { get; init; }
+    public string GoalText { get; init; } = "";
+    public Brush? ChipForeground { get; init; }
+    public Brush? ChipBackground { get; init; }
+    public bool HasProject { get; init; }
+    public string ProjectText { get; init; } = "";
+    public string Error { get; init; } = "";
+    public bool HasError => Error.Length > 0;
+    public IReadOnlyList<NameFixVm> Fixes { get; init; } = [];
+}
+
+/// <summary>
+/// 書き違いらしい名前の直し方（<see cref="LineIndex"/> 行目の名前を <see cref="NewName"/> に）。
+/// NewName が null なら知らせるだけで、直す候補はない。
+/// </summary>
+public sealed record NameFixVm(int LineIndex, NameKind Kind, string? NewName, string Message)
+{
+    public bool CanFix => NewName is not null;
+}
+
+/// <summary>付け替えの候補。Value が null なら外す。</summary>
+public sealed class PickerItemVm : Observable
+{
+    private bool _isSelected;
+
+    public string? Value { get; init; }
+    public required string Label { get; init; }
+    public string Detail { get; init; } = "";
+    public bool IsWarn { get; init; }
+    public Brush? Color { get; init; }
+    public bool HasColor => Color is not null;
+    public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+}
+
+/// <summary>入れる先の切り替えボタン。</summary>
+public sealed record SlotOptionVm(PlanSlot Slot, string Label, bool IsSelected, string Shortcut);
+
+/// <summary>名前の候補の1つ。</summary>
+public sealed class SuggestVm : Observable
+{
+    private bool _isSelected;
+
+    public required string Name { get; init; }
+    public string Detail { get; init; } = "";
+    public Brush? Color { get; init; }
+    public bool HasColor => Color is not null;
+    public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+}
+
+/// <summary>作業記録の編集の1行。日付・開始・終了を書き換えると <see cref="Edited"/>。</summary>
+public sealed class WorkLogRowVm : Observable
+{
+    private string _date = "";
+    private string _start = "";
+    private string _end = "";
+    private string _info = "";
+    private bool _isError;
+    private bool _focusMe;
+
+    public event Action? Edited;
+
+    public string Date { get => _date; set => Edit(ref _date, value); }
+    public string Start { get => _start; set => Edit(ref _start, value); }
+
+    public string End
+    {
+        get => _end;
+        set
+        {
+            Edit(ref _end, value);
+            Raise(nameof(IsOpen));
+        }
+    }
+
+    /// <summary>終了が空（計測中）。</summary>
+    public bool IsOpen => string.IsNullOrWhiteSpace(_end);
+
+    /// <summary>この行の長さ、または読めない理由。</summary>
+    public string Info { get => _info; set => Set(ref _info, value); }
+
+    public bool IsError { get => _isError; set => Set(ref _isError, value); }
+
+    public bool FocusMe { get => _focusMe; set => Set(ref _focusMe, value); }
+
+    private void Edit(ref string field, string value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    {
+        if (field == value) return;
+        field = value;
+        Raise(name);
+        Edited?.Invoke();
+    }
+}
+
+/// <summary>時刻を聞く窓の、すぐ入れられる候補。</summary>
+public sealed record TimeChoice(string Label, string Text);

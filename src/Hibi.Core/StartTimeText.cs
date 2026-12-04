@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace Hibi.Core;
 
@@ -13,9 +14,9 @@ namespace Hibi.Core;
 /// </summary>
 public static class StartTimeText
 {
-    public static DateTimeOffset Parse(string text, DateTimeOffset now)
+    public static DateTimeOffset Parse(string text, DateTimeOffset now, string what = "開始時刻")
     {
-        var s = text.Trim();
+        var s = text.Normalize(NormalizationForm.FormKC).Trim();
         if (s.StartsWith('-'))
         {
             if (int.TryParse(s[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) && minutes > 0)
@@ -30,7 +31,7 @@ public static class StartTimeText
         {
             return new DateTimeOffset(dt, now.Offset);
         }
-        throw new FormatException("開始時刻は 9:30 / -15（15分前）/ 2026-11-26 09:30 のどれかの形で入力してください。");
+        throw new FormatException($"{what}は 9:30 / -15（15分前）/ 2026-11-26 09:30 のどれかの形で入力してください。");
     }
 
     /// <summary>秒を切り捨てる（「15分前」を分ちょうどにする）。</summary>

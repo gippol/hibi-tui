@@ -1,6 +1,6 @@
+using Hibi.Core;
 using System.Collections.ObjectModel;
 using System.Globalization;
-using Hibi.Core;
 using Terminal.Gui.App;
 using Terminal.Gui.Input;
 using Terminal.Gui.ViewBase;

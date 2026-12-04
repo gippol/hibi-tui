@@ -13,8 +13,9 @@ public sealed class TaskData
     /// 6: DayRecord.Problem / Try を追加（どちらも省略時は null）。
     /// 7: TaskItem.Activity を追加（省略時は null）。
     /// 8: ArchivedThrough を追加（省略時は null）。
+    /// 9: Goals と TaskItem.EstimateMinutes / GoalId / Slot を追加（hibi-desktop 用。省略時は既定値）。
     /// </summary>
-    public const int CurrentSchemaVersion = 8;
+    public const int CurrentSchemaVersion = 9;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public List<TaskItem> Tasks { get; set; } = [];
@@ -27,6 +28,17 @@ public sealed class TaskData
     /// これより後の期間の報告ではアーカイブを読まない。null なら何も移していない。
     /// </summary>
     public DateOnly? ArchivedThrough { get; set; }
+
+    /// <summary>まとまり（終わりのある目標）。タスクは <see cref="TaskItem.GoalId"/> で属する。</summary>
+    public List<Goal> Goals { get; set; } = [];
+}
+
+/// <summary>まとまり: いくつかの小さなタスクで終わらせる目標（例: 認証まわりの実装）。</summary>
+public sealed class Goal
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 public sealed class TaskItem
@@ -55,6 +67,15 @@ public sealed class TaskItem
     public DateOnly? Due { get; set; }
 
     public TaskPriority Priority { get; set; } = TaskPriority.Normal;
+
+    /// <summary>見積もり（分）。<see cref="Estimate.Max"/> まで。null なら見積もっていない。</summary>
+    public int? EstimateMinutes { get; set; }
+
+    /// <summary>属するまとまり（<see cref="Goal"/>）。null ならまとまりなし。</summary>
+    public Guid? GoalId { get; set; }
+
+    /// <summary>いつやるか（今日・今週・あとで）。</summary>
+    public PlanSlot Slot { get; set; } = PlanSlot.Later;
 
     public DateTimeOffset? CompletedAt { get; set; }
     public List<WorkLog> WorkLogs { get; set; } = [];
@@ -124,6 +145,15 @@ public enum TaskPriority
     [JsonStringEnumMemberName("high")] High,
     [JsonStringEnumMemberName("normal")] Normal,
     [JsonStringEnumMemberName("low")] Low,
+}
+
+/// <summary>いつやるか。JSON には小文字の名前で書く。</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<PlanSlot>))]
+public enum PlanSlot
+{
+    [JsonStringEnumMemberName("today")] Today,
+    [JsonStringEnumMemberName("week")] Week,
+    [JsonStringEnumMemberName("later")] Later,
 }
 
 public enum TaskState

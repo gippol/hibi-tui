@@ -110,6 +110,23 @@ public class StartAtTests
     }
 
     [Fact]
+    public void 前の記録が終わった分の時刻なら_その終わりから始める()
+    {
+        var (svc, clock) = Fixture.Create(FakeClock.At(2026, 11, 26, 9, 0));
+        var a = svc.Add("A");
+        var b = svc.Add("B");
+        svc.Start(a.Id);
+        clock.Set(FakeClock.At(2026, 11, 26, 10, 0, 27));
+        svc.Stop();
+        clock.Set(Now);
+
+        svc.StartAt(b.Id, FakeClock.At(2026, 11, 26, 10, 0));
+
+        Assert.Equal(FakeClock.At(2026, 11, 26, 10, 0, 27), Assert.Single(b.WorkLogs).Start);
+        Assert.Throws<ArgumentException>(() => svc.StartAt(b.Id, FakeClock.At(2026, 11, 26, 9, 59)));
+    }
+
+    [Fact]
     public void 計測中の別のタスクの開始より前はエラー()
     {
         var (svc, clock) = Fixture.Create(FakeClock.At(2026, 11, 26, 10, 0));
