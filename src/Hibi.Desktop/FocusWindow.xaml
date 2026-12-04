@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Hibi.Desktop"
         Title="hibi フォーカス" Width="400" SizeToContent="Height" ResizeMode="CanMinimize" Topmost="True"
-        Style="{StaticResource DarkWindow}" Background="{StaticResource Surface}"
+        Style="{StaticResource PaperWindow}" Background="{StaticResource Surface}"
         InputMethod.IsInputMethodEnabled="False" Focusable="True" PreviewKeyDown="OnPreviewKeyDown">
     <StackPanel>
         <!-- 今のタスク -->
@@ -13,29 +13,29 @@
                     <Path Data="{StaticResource IconExpand}" Style="{StaticResource LineIcon}" Width="13" Height="13" />
                 </Button>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="#4A5263" Margin="0,0,8,0" />
+                    <Rectangle x:Name="Dot" Style="{StaticResource Mark}" Fill="{StaticResource Faint}" Margin="0,0,8,0" />
                     <TextBlock x:Name="State" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,8,0" />
                     <Border x:Name="Chip" Style="{StaticResource Chip}">
-                        <TextBlock x:Name="ChipText" FontSize="11" FontWeight="SemiBold" />
+                        <TextBlock x:Name="ChipText" FontSize="11" FontWeight="Bold" />
                     </Border>
                 </StackPanel>
             </DockPanel>
             <TextBlock x:Name="TaskTitle" FontSize="20" FontWeight="Bold" TextWrapping="Wrap" LineHeight="28" />
             <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
-                <TextBlock x:Name="Timer" FontFamily="{StaticResource MonoFont}" FontSize="40" FontWeight="SemiBold" />
+                <TextBlock x:Name="Timer" FontFamily="{StaticResource MonoFont}" FontSize="40" FontWeight="Bold" />
                 <TextBlock x:Name="Est" Style="{StaticResource Est}" FontSize="14" VerticalAlignment="Bottom" Margin="10,0,0,8" />
             </StackPanel>
             <ProgressBar x:Name="Meter" Style="{StaticResource Meter}" Height="8" />
-            <Border x:Name="Over" Background="#1AFFB454" BorderBrush="#55FFB454" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,12,0,0"
+            <Border x:Name="Over" Background="{StaticResource WarnBg}" BorderBrush="{StaticResource Warn}" BorderThickness="1" Padding="12,8" Margin="0,12,0,0"
                     Visibility="Collapsed">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource WarnBtn}" Click="OnSplit" Margin="10,0,0,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="分ける" VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <ContentControl Style="{StaticResource Kbd}" Content="S" Foreground="#1A1206" />
+                            <ContentControl Style="{StaticResource Kbd}" Content="S" Foreground="{StaticResource OnAccent}" />
                         </StackPanel>
                     </Button>
-                    <TextBlock Text="見積もりを超えました。残りを別のタスクに分けますか？" TextWrapping="Wrap" FontSize="13" Foreground="#FFD29A" VerticalAlignment="Center" />
+                    <TextBlock Text="見積もりを超えました。残りを別のタスクに分けますか？" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Warn}" VerticalAlignment="Center" />
                 </DockPanel>
             </Border>
             <UniformGrid Columns="2" Margin="0,14,0,0">

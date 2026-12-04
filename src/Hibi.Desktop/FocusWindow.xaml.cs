@@ -23,7 +23,7 @@ public partial class FocusWindow : Window
             Status.Visibility = Visibility.Collapsed;
             _statusTimer.Stop();
         };
-        SourceInitialized += (_, _) => NativeMethods.UseDarkTitleBar(this);
+        SourceInitialized += (_, _) => NativeMethods.UsePaperTitleBar(this);
         Loaded += (_, _) => PlaceTopRight();
         Activated += (_, _) => Keyboard.Focus(this);
     }
@@ -53,6 +53,7 @@ public partial class FocusWindow : Window
                 var c = GoalPalette.Of(Service, goal.Id);
                 Chip.Visibility = Visibility.Visible;
                 Chip.Background = GoalPalette.Tint(c);
+                Chip.BorderBrush = GoalPalette.Brush(c);
                 ChipText.Foreground = GoalPalette.Brush(c);
                 ChipText.Text = goal.Name;
             }
@@ -79,7 +80,7 @@ public partial class FocusWindow : Window
         var estimate = task.EstimateMinutes is { } m ? TimeSpan.FromMinutes(m) : (TimeSpan?)null;
         var over = estimate is { } e && spent > e;
 
-        Dot.Fill = running ? (Brush)FindResource("Accent") : new SolidColorBrush(Color.FromRgb(0x4A, 0x52, 0x63));
+        Dot.Fill = running ? (Brush)FindResource("Accent") : (Brush)FindResource("Faint");
         State.Text = running ? "計測中" : "次にやること";
         ToggleText.Text = running ? "止める" : "開始";
         Timer.Text = DurationFormat.Clock(spent);

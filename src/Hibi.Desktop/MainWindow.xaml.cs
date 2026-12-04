@@ -77,6 +77,7 @@ public partial class MainWindow : Window
 
     private void Refresh()
     {
+        Dateline.Text = KanjiDate.Format(_service.Today);
         var columns = Slots.Select(BuildColumn).ToList();
         _rows = columns.SelectMany(c => c.Tasks.Concat(c.Done)).ToList();
 
@@ -500,10 +501,10 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    /// <summary>暗いタイトルバーと、どこからでも呼べる Ctrl+Alt+Space（さっと追加）。</summary>
+    /// <summary>紙の色のタイトルバーと、どこからでも呼べる Ctrl+Alt+Space（さっと追加）。</summary>
     private void OnSourceInitialized()
     {
-        NativeMethods.UseDarkTitleBar(this);
+        NativeMethods.UsePaperTitleBar(this);
         _source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
         _source?.AddHook(WndProc);
         if (_source is not null)

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Hibi.Desktop"
         Title="作業記録" Width="620" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
-        Style="{StaticResource DarkWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterOwner"
+        Style="{StaticResource PaperWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterOwner"
         InputMethod.IsInputMethodEnabled="False" PreviewKeyDown="OnPreviewKeyDown">
     <StackPanel Margin="22,18,22,20">
         <TextBlock Text="作業記録を直す" FontSize="17" FontWeight="Bold" />
@@ -88,7 +88,7 @@
         <DockPanel Margin="0,16,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,0,12,0">
-                    <Run Text="Enter" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> で保存
+                    <Run Text="Enter" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> で保存
                 </TextBlock>
                 <Button Style="{StaticResource Btn}" Content="キャンセル" Click="OnCancel" Margin="0,0,8,0" />
                 <Button x:Name="Ok" Style="{StaticResource PrimaryBtn}" Content="保存" Click="OnOk" />

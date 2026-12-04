@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Hibi.Desktop"
         Title="hibi" Width="480" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
-        Style="{StaticResource DarkWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterOwner"
+        Style="{StaticResource PaperWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterOwner"
         InputMethod.IsInputMethodEnabled="False" PreviewKeyDown="OnPreviewKeyDown">
     <StackPanel Margin="22,18,22,20">
         <TextBlock x:Name="Heading" FontSize="17" FontWeight="Bold" />
