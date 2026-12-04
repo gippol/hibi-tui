@@ -1,0 +1,757 @@
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Hibi.Core;
+
+namespace Hibi.Desktop;
+
+/// <summary>見渡す画面（作業前）。今日・今週・あとでの3列とまとまり。キー1つで操作する。</summary>
+public partial class MainWindow : Window
+{
+    private const int HotKeyId = 1;
+
+    /// <summary>列の並び（<see cref="PlanSlots"/> の順）。数字キーの 1 から順に当たる。</summary>
+    internal static readonly PlanSlot[] Slots = PlanSlots.All.Select(s => s.Slot).ToArray();
+
+    internal static string LabelOf(PlanSlot slot) => PlanSlots.LabelOf(slot);
+
+    private readonly TaskService _service;
+    private readonly TaskStore _store;
+    private readonly AppConfig _config;
+    private readonly DispatcherTimer _ticker;
+    private readonly DispatcherTimer _statusTimer;
+    private List<TaskRowVm> _rows = [];
+    private Guid? _selectedId;
+    private Guid? _filterGoal;
+    private DateOnly _day;
+    private FocusWindow? _focus;
+    private CaptureWindow? _capture;
+    private HwndSource? _source;
+    private bool _hotKey;
+    private bool _quitting;
+
+    internal MainWindow(TaskService service, TaskStore store, AppConfig config)
+    {
+        _service = service;
+        _store = store;
+        _config = config;
+        _day = service.Today;
+        InitializeComponent();
+
+        FooterKeys.ItemsSource = KeyMap.Footer;
+        HelpGroups.ItemsSource = KeyMap.Groups;
+
+        _ticker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _ticker.Tick += (_, _) => OnTick();
+        _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        _statusTimer.Tick += (_, _) =>
+        {
+            Status.Text = "";
+            _statusTimer.Stop();
+        };
+
+        _service.Changed += OnChanged;
+        SourceInitialized += (_, _) => OnSourceInitialized();
+        Loaded += (_, _) =>
+        {
+            Refresh();
+            _ticker.Start();
+            Keyboard.Focus(this);
+            CheckForgottenTimer();
+        };
+        Activated += (_, _) =>
+        {
+            if (Picker.Visibility == Visibility.Visible) PickerInput.Focus();
+            else Keyboard.Focus(this);
+        };
+    }
+
+    internal TaskService Service => _service;
+
+    // ---------- 表示 ----------
+
+    private void Refresh()
+    {
+        var columns = Slots.Select(BuildColumn).ToList();
+        _rows = columns.SelectMany(c => c.Tasks.Concat(c.Done)).ToList();
+
+        // 選んでいたタスクが見えなくなったら、いちばん左の列の先頭を選ぶ
+        var grid = Grid();
+        if (_selectedId is not { } sel || !grid.Any(c => c.Contains(sel)))
+            _selectedId = grid.FirstOrDefault(c => c.Count > 0)?[0];
+        foreach (var r in _rows) r.IsSelected = !r.IsDone && r.Id == _selectedId;
+
+        Columns.ItemsSource = columns;
+        Goals.ItemsSource = BuildGoals();
+        UpdateRunBar();
+        _focus?.Refresh();
+    }
+
+    private ColumnVm BuildColumn(PlanSlot slot)
+    {
+        var open = _service.OpenIn(slot, _filterGoal);
+        var sum = TaskService.EstimateTotal(open);
+        var cap = (int)Math.Round(_config.DailyCapacityHours * 60);
+        var over = sum > cap;
+        return new ColumnVm
+        {
+            Slot = slot,
+            Label = LabelOf(slot),
+            Tasks = open.Select(t => TaskRowVm.Create(_service, t)).ToList(),
+            Done = _service.CompletedTodayIn(slot, _filterGoal).Select(t => TaskRowVm.Create(_service, t)).ToList(),
+            SumText = Estimate.Format(sum),
+            CapacityRatio = cap == 0 ? 1 : Math.Min(1.0, (double)sum / cap),
+            CapacityLabel = $"使える時間 {Estimate.Format(cap)} のうち",
+            CapacityText = $"{Estimate.Format(sum)} / {Estimate.Format(cap)}" + (over ? "（詰め込みすぎ）" : ""),
+            IsOver = over,
+        };
+    }
+
+    private List<GoalVm> BuildGoals()
+    {
+        var goals = new List<GoalVm>
+        {
+            new() { Name = "すべて", IsSelected = _filterGoal is null, ProgressText = $"{_service.OpenTasks().Count} 件" },
+        };
+        var active = _service.ActiveGoals().ToList();
+        if (_service.FindGoal(_filterGoal) is { } f && !active.Contains(f)) active.Add(f);
+        foreach (var g in active)
+        {
+            var (done, total, remaining) = _service.GoalProgress(g.Id);
+            goals.Add(new GoalVm
+            {
+                Id = g.Id,
+                Name = g.Name,
+                IsSelected = _filterGoal == g.Id,
+                Color = GoalPalette.Brush(GoalPalette.Of(_service, g.Id)),
+                Ratio = total == 0 ? 0 : (double)done / total,
+                ProgressText = $"{done}/{total} 完了",
+                RemainingText = "残り " + Estimate.Format(remaining),
+            });
+        }
+        return goals;
+    }
+
+    private void UpdateRunBar()
+    {
+        if (_service.Running is not { } r)
+        {
+            RunBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+        RunBar.Visibility = Visibility.Visible;
+        RunTitle.Text = r.Task.Title;
+        RunTimer.Text = DurationFormat.Clock(_service.TotalDuration(r.Task));
+        RunEst.Text = r.Task.EstimateMinutes is { } e ? "/ " + Estimate.Format(e) : "";
+    }
+
+    private void OnTick()
+    {
+        // 日付の切り替わり時刻を過ぎたら「今日の完了」などを新しい業務日に合わせる
+        if (_service.Today != _day)
+        {
+            _day = _service.Today;
+            Refresh();
+            return;
+        }
+        foreach (var r in _rows) r.Tick(_service);
+        UpdateRunBar();
+        _focus?.Tick();
+    }
+
+    private void OnChanged()
+    {
+        try
+        {
+            _store.Save(_service.Data);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowStatus($"保存できませんでした: {ex.Message}");
+        }
+        Refresh();
+    }
+
+    internal void ShowStatus(string message)
+    {
+        Status.Text = message;
+        _statusTimer.Stop();
+        _statusTimer.Start();
+        _focus?.ShowStatus(message);
+    }
+
+    // ---------- 選ぶ ----------
+
+    /// <summary>列ごとの、今見えている未完了タスクの id。</summary>
+    private List<List<Guid>> Grid() =>
+        Slots.Select(s => _service.OpenIn(s, _filterGoal).Select(t => t.Id).ToList()).ToList();
+
+    private TaskItem? Selected() => _selectedId is { } id ? _service.Find(id) : null;
+
+    private void Select(Guid? id)
+    {
+        _selectedId = id;
+        foreach (var r in _rows) r.IsSelected = !r.IsDone && r.Id == id;
+    }
+
+    private void MoveSelection(int dColumn, int dRow)
+    {
+        var grid = Grid();
+        var c = grid.FindIndex(col => _selectedId is { } id && col.Contains(id));
+        if (c < 0)
+        {
+            Select(grid.FirstOrDefault(col => col.Count > 0)?[0]);
+            return;
+        }
+        var r = grid[c].IndexOf(_selectedId!.Value);
+        if (dRow != 0)
+        {
+            r = Math.Clamp(r + dRow, 0, grid[c].Count - 1);
+        }
+        else
+        {
+            var nc = c + dColumn;
+            while (nc >= 0 && nc < grid.Count && grid[nc].Count == 0) nc += dColumn;
+            if (nc < 0 || nc >= grid.Count) return;
+            c = nc;
+            r = Math.Min(r, grid[c].Count - 1);
+        }
+        Select(grid[c][r]);
+    }
+
+    /// <summary>同じ列で隣のタスク（完了・削除したあとに選ぶもの）。</summary>
+    private Guid? NeighborOf(Guid id)
+    {
+        foreach (var col in Grid())
+        {
+            var i = col.IndexOf(id);
+            if (i < 0) continue;
+            return i + 1 < col.Count ? col[i + 1] : i > 0 ? col[i - 1] : null;
+        }
+        return null;
+    }
+
+    private void CycleGoal()
+    {
+        var ids = new List<Guid?> { null };
+        ids.AddRange(_service.ActiveGoals().Select(g => (Guid?)g.Id));
+        var i = ids.IndexOf(_filterGoal);
+        SetFilter(ids[(i + 1) % ids.Count]);
+    }
+
+    private void SetFilter(Guid? goalId)
+    {
+        _filterGoal = goalId;
+        Refresh();
+    }
+
+    // ---------- 操作 ----------
+
+    /// <summary>入力の間違いなど、想定しているエラーは下の欄に出して続ける。</summary>
+    internal void Try(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            ShowStatus(ex.Message);
+        }
+    }
+
+    internal void ToggleTimer(TaskItem task) => Try(() => _service.Toggle(task.Id));
+
+    private void ToggleDone(TaskItem task) => Try(() =>
+    {
+        if (task.IsCompleted)
+        {
+            _service.Uncomplete(task.Id);
+            Select(task.Id);
+            return;
+        }
+        var next = _selectedId == task.Id ? NeighborOf(task.Id) : _selectedId;
+        _selectedId = next;
+        _service.Complete(task.Id);
+    });
+
+    private void MoveTo(TaskItem task, PlanSlot slot)
+    {
+        if (task.IsCompleted) return;
+        _selectedId = task.Id;
+        Try(() => _service.SetSlot(task.Id, slot));
+    }
+
+    private void MoveBy(TaskItem task, int delta)
+    {
+        var i = Array.IndexOf(Slots, task.Slot) + delta;
+        if (i >= 0 && i < Slots.Length) MoveTo(task, Slots[i]);
+    }
+
+    private void Delete(TaskItem task)
+    {
+        var answer = MessageBox.Show(this, $"「{task.Title}」を削除しますか？\n作業記録も消えます。", "削除",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+        _selectedId = NeighborOf(task.Id);
+        Try(() => _service.Delete(task.Id));
+    }
+
+    private void Report()
+    {
+        var day = _service.Today;
+        // 明日の予定 = 今日の列に残っているタスク
+        _service.SetTomorrow(day, _service.OpenIn(PlanSlot.Today).Select(t => t.Id));
+        var markdown = ReportGenerator.Generate(_service, day);
+
+        string? path = null;
+        try
+        {
+            path = ReportWriter.Write(_config.ReportDirectoryPath, day, markdown);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowStatus($"日報を保存できませんでした: {ex.Message}");
+        }
+
+        var copied = false;
+        try
+        {
+            Clipboard.SetText(markdown);
+            copied = true;
+        }
+        catch (ExternalException)
+        {
+        }
+
+        if (path is not null)
+            ShowStatus($"日報を書き出しました{(copied ? "（コピー済み）" : "")}: {path}");
+        else if (copied)
+            ShowStatus("日報をクリップボードにコピーしました（ファイルには保存できませんでした）");
+    }
+
+    /// <summary>止め忘れ: 長く動いたままのタイマーがあれば、見積もりの分だけ計測して止めるか聞く。</summary>
+    private void CheckForgottenTimer()
+    {
+        if (_service.Running is not { } r) return;
+        var elapsed = _service.Now - r.Log.Start;
+        if (elapsed < _config.ForgottenTimerWarning) return;
+
+        var minutes = r.Task.EstimateMinutes ?? Estimate.Default;
+        // 見積もりが経過時間より長いときは、今で止める（未来の時刻では止められない）
+        var byEstimate = r.Log.Start + TimeSpan.FromMinutes(minutes);
+        var end = byEstimate < _service.Now ? byEstimate : _service.Now;
+        var how = end == byEstimate ? $"見積もり（{Estimate.Format(minutes)}）の分だけ計測したことにして、{end:M/d HH:mm} で止める" : "今の時刻で止める";
+        var answer = MessageBox.Show(this,
+            $"「{r.Task.Title}」のタイマーが {(int)elapsed.TotalHours} 時間以上動いています。止め忘れていませんか？\n\n" +
+            $"はい: {how}\n" +
+            "いいえ: このまま計測を続ける",
+            "止め忘れ", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+        if (answer == MessageBoxResult.Yes) Try(() => _service.StopAt(end));
+    }
+
+    // ---------- ほかのウィンドウ ----------
+
+    internal void OpenCapture(CaptureMode mode, TaskItem? target = null, bool fromHotKey = false)
+    {
+        if (_capture is not null)
+        {
+            _capture.Activate();
+            return;
+        }
+        var defaultSlot = mode == CaptureMode.Add ? PlanSlot.Today : target?.Slot ?? PlanSlot.Today;
+        var window = new CaptureWindow(_service, mode, target, defaultSlot);
+        Window? owner = fromHotKey ? null : IsVisible ? this : _focus is { IsVisible: true } ? _focus : null;
+        if (owner is not null)
+        {
+            window.Owner = owner;
+            window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        }
+        else
+        {
+            window.Topmost = true;
+        }
+        window.Committed += created =>
+        {
+            if (created.Count > 0 && !created[0].IsCompleted) Select(created[0].Id);
+            Refresh();
+        };
+        window.Closed += (_, _) =>
+        {
+            _capture = null;
+            owner?.Activate();
+        };
+        _capture = window;
+        window.Show();
+        window.Activate();
+    }
+
+    internal void ShowFocus()
+    {
+        _focus ??= CreateFocus();
+        _focus.Refresh();
+        _focus.Show();
+        _focus.Activate();
+        Hide();
+    }
+
+    internal void ShowMain()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        _focus?.Hide();
+        Refresh();
+    }
+
+    private FocusWindow CreateFocus()
+    {
+        var w = new FocusWindow(this);
+        w.Closing += (_, e) =>
+        {
+            if (_quitting) return;
+            // 小窓を閉じたら見渡す画面に戻る（アプリは終わらない）
+            e.Cancel = true;
+            ShowMain();
+        };
+        return w;
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        _quitting = true;
+        base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _ticker.Stop();
+        _service.Changed -= OnChanged;
+        if (_hotKey && _source is not null) NativeMethods.UnregisterHotKey(_source.Handle, HotKeyId);
+        _source?.RemoveHook(WndProc);
+        _capture?.Close();
+        _focus?.Close();
+        base.OnClosed(e);
+    }
+
+    /// <summary>暗いタイトルバーと、どこからでも呼べる Ctrl+Alt+Space（さっと追加）。</summary>
+    private void OnSourceInitialized()
+    {
+        NativeMethods.UseDarkTitleBar(this);
+        _source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+        _source?.AddHook(WndProc);
+        if (_source is not null)
+            _hotKey = NativeMethods.RegisterHotKey(_source.Handle, HotKeyId,
+                NativeMethods.ModControl | NativeMethods.ModAlt | NativeMethods.ModNoRepeat, NativeMethods.VkSpace);
+        if (!_hotKey)
+            Dispatcher.BeginInvoke(() => ShowStatus("Ctrl+Alt+Space はほかのアプリが使っているため、どこからでも追加は使えません"));
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == NativeMethods.WmHotKey && wParam == HotKeyId)
+        {
+            OpenCapture(CaptureMode.Add, fromHotKey: true);
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    // ---------- キー ----------
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Picker.Visibility == Visibility.Visible)
+        {
+            OnPickerKey(e);
+            return;
+        }
+        var key = KeyRead.Of(e);
+        if (Help.Visibility == Visibility.Visible)
+        {
+            if (key == Key.Escape || KeyRead.IsHelp(key)) Help.Visibility = Visibility.Collapsed;
+            e.Handled = true;
+            return;
+        }
+        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) != 0) return;
+        e.Handled = HandleKey(key);
+    }
+
+    private bool HandleKey(Key key)
+    {
+        var task = Selected();
+        var digit = KeyRead.Digit(key);
+        if (digit >= 1 && digit <= Slots.Length)
+        {
+            if (task is not null) MoveTo(task, Slots[digit - 1]);
+            return true;
+        }
+        if (digit == 0)
+        {
+            _service.Stop();
+            return true;
+        }
+        if (KeyRead.IsPlus(key) || KeyRead.IsMinus(key))
+        {
+            if (task is not null) Try(() => _service.BumpEstimate(task.Id, KeyRead.IsPlus(key) ? 1 : -1));
+            return true;
+        }
+        if (KeyRead.IsHelp(key))
+        {
+            Help.Visibility = Visibility.Visible;
+            return true;
+        }
+
+        switch (key)
+        {
+            case Key.A: OpenCapture(CaptureMode.Add); break;
+            case Key.F: ShowFocus(); break;
+            case Key.G: CycleGoal(); break;
+            case Key.R: Report(); break;
+            case Key.Escape when _filterGoal is not null: SetFilter(null); break;
+            case Key.Up or Key.K: MoveSelection(0, -1); break;
+            case Key.Down or Key.J: MoveSelection(0, 1); break;
+            case Key.Left or Key.H: MoveSelection(-1, 0); break;
+            case Key.Right or Key.L: MoveSelection(1, 0); break;
+            case Key.Space when task is not null: ToggleTimer(task); break;
+            case Key.D when task is not null: ToggleDone(task); break;
+            case Key.S when task is not null: OpenCapture(CaptureMode.Split, task); break;
+            case Key.M when task is not null: OpenPicker(PickKind.Goal, task); break;
+            case Key.P when task is not null: OpenPicker(PickKind.Project, task); break;
+            case Key.E or Key.Enter when task is not null: OpenCapture(CaptureMode.Edit, task); break;
+            case Key.Delete or Key.X when task is not null: Delete(task); break;
+            case Key.Space or Key.D or Key.S or Key.M or Key.P or Key.E or Key.Enter or Key.Delete or Key.X: break;
+            default: return false;
+        }
+        return true;
+    }
+
+    // ---------- 付け替え（M: まとまり / P: プロジェクト） ----------
+
+    private enum PickKind
+    {
+        Goal,
+        Project,
+    }
+
+    private PickKind _pickKind;
+    private TaskItem? _pickTask;
+    private List<PickerItemVm> _pickItems = [];
+    private int _pickIndex;
+
+    private void OpenPicker(PickKind kind, TaskItem task)
+    {
+        if (task.IsCompleted) return;
+        _pickKind = kind;
+        _pickTask = task;
+        PickerTitle.Text = kind == PickKind.Goal ? "まとまりを付け替える" : "プロジェクトを付け替える";
+        PickerTask.Text = task.Title;
+        PickerHint.Text = kind == PickKind.Goal
+            ? "打って絞り込み。ない名前なら新しく作る"
+            : "打って絞り込み。「プロジェクト/作業分類」とも書ける。ない名前なら新しく作る";
+        PickerInput.Text = "";
+        Picker.Visibility = Visibility.Visible;
+        UpdatePicker();
+        PickerInput.Focus();
+    }
+
+    private void ClosePicker()
+    {
+        Picker.Visibility = Visibility.Collapsed;
+        _pickTask = null;
+        Keyboard.Focus(this);
+    }
+
+    private void UpdatePicker()
+    {
+        if (_pickTask is not { } task) return;
+        var typed = PickerInput.Text.Trim();
+        var goal = _pickKind == PickKind.Goal;
+        var names = goal ? _service.GoalNamesForSuggest() : _service.ProjectLabelsForSuggest();
+        var current = goal ? _service.FindGoal(task.GoalId)?.Name : task.ProjectLabel;
+
+        var items = NameSuggest.Filter(names, typed, 10).Select(n => PickItem(n, n == current)).ToList();
+        if (typed.Length > 0 && !names.Contains(typed, StringComparer.Ordinal))
+        {
+            var similar = NameSuggest.Similar(names, typed);
+            items.Add(new PickerItemVm
+            {
+                Value = typed,
+                Label = "新しく作る: " + typed,
+                Detail = similar is null ? "" : $"「{similar}」に似ています",
+                IsWarn = similar is not null,
+            });
+        }
+        if (typed.Length == 0 && current is not null)
+            items.Add(new PickerItemVm { Value = null, Label = goal ? "まとまりから外す" : "プロジェクトを外す" });
+
+        _pickItems = items;
+        _pickIndex = 0;
+        if (items.Count > 0) items[0].IsSelected = true;
+        PickerList.ItemsSource = items;
+        PickerEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private PickerItemVm PickItem(string name, bool isCurrent)
+    {
+        if (_pickKind == PickKind.Goal && _service.Data.Goals.Find(g => g.Name == name) is { } g)
+        {
+            var open = _service.Data.Tasks.Count(t => t.GoalId == g.Id && !t.IsCompleted);
+            var (_, total, remaining) = _service.GoalProgress(g.Id);
+            return new PickerItemVm
+            {
+                Value = name,
+                Label = name,
+                Color = GoalPalette.Brush(GoalPalette.Of(_service, g.Id)),
+                Detail = (isCurrent ? "今のまとまり・" : "") + (open > 0 ? $"残り {Estimate.Format(remaining)}・{open}件" : $"すべて完了・{total}件"),
+            };
+        }
+        var count = _service.Data.Tasks.Count(t => t.ProjectLabel == name && !t.IsCompleted);
+        return new PickerItemVm
+        {
+            Value = name,
+            Label = name,
+            Detail = (isCurrent ? "今のプロジェクト・" : "") + $"未完了 {count}件",
+        };
+    }
+
+    private void ApplyPick(PickerItemVm item)
+    {
+        if (_pickTask is not { } task) return;
+        var kind = _pickKind;
+        ClosePicker();
+        _selectedId = task.Id;
+        Try(() =>
+        {
+            if (kind == PickKind.Goal) _service.SetGoal(task.Id, item.Value);
+            else _service.SetProject(task.Id, item.Value);
+        });
+    }
+
+    /// <summary>付け替えの窓が開いているときのキー。文字は入力欄に任せる（日本語入力の変換中のキーも）。</summary>
+    private void OnPickerKey(KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Escape:
+                ClosePicker();
+                break;
+            case Key.Down when _pickItems.Count > 0:
+                MovePick(1);
+                break;
+            case Key.Up when _pickItems.Count > 0:
+                MovePick(-1);
+                break;
+            case Key.Enter or Key.Tab when _pickItems.Count > 0:
+                ApplyPick(_pickItems[_pickIndex]);
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    private void MovePick(int delta)
+    {
+        _pickItems[_pickIndex].IsSelected = false;
+        _pickIndex = (_pickIndex + delta + _pickItems.Count) % _pickItems.Count;
+        _pickItems[_pickIndex].IsSelected = true;
+    }
+
+    private void OnPickerTextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => UpdatePicker();
+
+    private void OnPickerItemClick(object sender, MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is PickerItemVm item) ApplyPick(item);
+        e.Handled = true;
+    }
+
+    private void OnPickerBackdrop(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource == Picker) ClosePicker();
+    }
+
+    private void OnChipClick(object sender, MouseButtonEventArgs e)
+    {
+        if (TaskOf(sender) is { IsCompleted: false } t)
+        {
+            Select(t.Id);
+            OpenPicker(PickKind.Goal, t);
+            e.Handled = true;
+        }
+    }
+
+    private void OnProjectClick(object sender, MouseButtonEventArgs e)
+    {
+        if (TaskOf(sender) is { IsCompleted: false } t)
+        {
+            Select(t.Id);
+            OpenPicker(PickKind.Project, t);
+            e.Handled = true;
+        }
+    }
+
+    // ---------- マウス ----------
+
+    private static TaskItem? TaskOf(object sender) => (sender as FrameworkElement)?.DataContext is TaskRowVm vm ? vm.Task : null;
+
+    private void OnRowMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (TaskOf(sender) is { IsCompleted: false } t) Select(t.Id);
+        if (e.ClickCount == 2 && TaskOf(sender) is { IsCompleted: false } edit) OpenCapture(CaptureMode.Edit, edit);
+        Keyboard.Focus(this);
+    }
+
+    private void OnToggleDone(object sender, RoutedEventArgs e)
+    {
+        if (TaskOf(sender) is { } t) ToggleDone(t);
+    }
+
+    private void OnToggleTimer(object sender, RoutedEventArgs e)
+    {
+        if (TaskOf(sender) is not { } t) return;
+        Select(t.Id);
+        ToggleTimer(t);
+    }
+
+    private void OnMoveLeft(object sender, RoutedEventArgs e)
+    {
+        if (TaskOf(sender) is { } t) MoveBy(t, -1);
+    }
+
+    private void OnMoveRight(object sender, RoutedEventArgs e)
+    {
+        if (TaskOf(sender) is { } t) MoveBy(t, 1);
+    }
+
+    private void OnSplit(object sender, RoutedEventArgs e)
+    {
+        if (TaskOf(sender) is { } t) OpenCapture(CaptureMode.Split, t);
+    }
+
+    private void OnGoalClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is GoalVm g)
+            SetFilter(g.Id is { } id && _filterGoal != id ? id : null);
+    }
+
+    private void OnAdd(object sender, RoutedEventArgs e) => OpenCapture(CaptureMode.Add);
+
+    private void OnReport(object sender, RoutedEventArgs e) => Report();
+
+    private void OnStop(object sender, RoutedEventArgs e) => _service.Stop();
+
+    private void OnShowFocus(object sender, RoutedEventArgs e) => ShowFocus();
+
+    private void OnHelp(object sender, RoutedEventArgs e) =>
+        Help.Visibility = Help.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+
+    private void OnHelpBackdrop(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource == Help) Help.Visibility = Visibility.Collapsed;
+    }
+}

@@ -3,7 +3,7 @@ namespace Hibi.Core;
 /// <summary>
 /// タスク・タイマー・業務日ごとの記録に対する操作。変更のたびに <see cref="Changed"/> を呼ぶ（N-R-01）。
 /// </summary>
-public sealed class TaskService(TaskData data, BusinessDayCalendar calendar, TimeProvider clock)
+public sealed partial class TaskService(TaskData data, BusinessDayCalendar calendar, TimeProvider clock)
 {
     /// <summary>この時間未満の計測は捨てる（F-W-04）。</summary>
     public static readonly TimeSpan MinimumWorkLog = TimeSpan.FromMinutes(1);

@@ -18,6 +18,9 @@ public sealed class AppConfig
     /// <summary>完了して最後に触ってからこの日数以上たったタスクを、Shift+X でアーカイブに移す（<see cref="TaskArchive"/>）。</summary>
     public int ArchiveAfterDays { get; set; } = 90;
 
+    /// <summary>1日に使える作業時間（hibi-desktop の「今日」の目安）。</summary>
+    public double DailyCapacityHours { get; set; } = 6;
+
     [JsonIgnore] public string DataDirectoryPath => Expand(DataDirectory);
     [JsonIgnore] public string ReportDirectoryPath => Expand(ReportDirectory);
 
@@ -40,11 +43,15 @@ public sealed class AppConfig
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "hibi", "config.json");
 
     /// <summary>読み込む。なければ既定値で作る（6.3）。</summary>
-    public static AppConfig LoadOrCreate(string path)
+    public static AppConfig LoadOrCreate(string path) => LoadOrCreate(path, () => new AppConfig());
+
+    /// <summary>読み込む。なければ <paramref name="defaults"/> で作る（アプリごとに既定の場所を変えるとき）。</summary>
+    public static AppConfig LoadOrCreate(string path, Func<AppConfig> defaults)
     {
+        ArgumentNullException.ThrowIfNull(defaults);
         if (!File.Exists(path))
         {
-            var config = new AppConfig();
+            var config = defaults();
             AtomicFile.WriteAllText(path, Json.Serialize(config, Json.Context.AppConfig));
             return config;
         }
@@ -72,6 +79,8 @@ public sealed class AppConfig
             throw new ConfigException("staleTaskDays は 0 以上にしてください（0 なら保留を使わない）。");
         if (ArchiveAfterDays < 1)
             throw new ConfigException("archiveAfterDays は 1 以上にしてください。");
+        if (DailyCapacityHours is <= 0 or > 24)
+            throw new ConfigException("dailyCapacityHours は 0 より大きく 24 以下にしてください。");
     }
 
     private static void CheckDirectory(string path, string name)
