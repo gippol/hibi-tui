@@ -31,7 +31,7 @@ exe を配るときは、同じフォルダにできる `LICENSE` と `THIRD-PAR
 
 開発中は `dotnet run --project src/Hibi` でも動く。
 
-## 使い方
+## 使い方（TUI 版）
 
 | キー | 操作 |
 |---|---|
