@@ -711,6 +711,7 @@ public sealed partial class TaskService(TaskData data, BusinessDayCalendar calen
             SchemaVersion = Data.SchemaVersion,
             Tasks = [.. Data.Tasks, .. archived.Where(t => ids.Add(t.Id))],
             Days = Data.Days,
+            Repeats = Data.Repeats, // 日報の「明日の予定」に載せる繰り返し
         };
         return new TaskService(merged, Calendar, clock);
     }

@@ -51,9 +51,17 @@ public static class ReportGenerator
         AppendText(sb, ProblemHeading, record?.Problem);
         AppendText(sb, TryHeading, record?.Try);
 
+        // 予定を選んだ日は、次の平日までに回が出る繰り返しも載せる（持ち越して予定に入っている回とは重ねない）
+        var planned = tomorrow.Select(t => t.RepeatId).OfType<Guid>().ToHashSet();
+        var repeats = record?.TomorrowTaskIds is null ? []
+            : service.RepeatsComingAfter(day).Where(r => !planned.Contains(r.Repeat.Id)).ToList();
+
         sb.Append("\n## 明日の予定\n");
-        if (tomorrow.Count == 0) sb.Append(None).Append('\n');
-        foreach (var t in tomorrow) sb.Append(CultureInfo.InvariantCulture, $"- {t.Title}\n");
+        if (tomorrow.Count == 0 && repeats.Count == 0) sb.Append(None).Append('\n');
+        foreach (var t in tomorrow)
+            sb.Append(CultureInfo.InvariantCulture, $"- {t.Title}{(service.RepeatOf(t) is { } r ? $"（{r.Pattern.Label}）" : "")}\n");
+        foreach (var (repeat, title) in repeats)
+            sb.Append(CultureInfo.InvariantCulture, $"- {title}（{repeat.Pattern.Label}）\n");
 
         AppendText(sb, NoteHeading, record?.Note);
 
