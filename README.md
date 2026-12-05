@@ -11,6 +11,8 @@
 
 ## GUI 版（hibi-desktop）
 
+<img width="732" height="480" alt="Screenshot 2026-12-06 065909 (Small)" src="https://github.com/user-attachments/assets/faaf7c15-aa04-413d-9318-6ad635dcd685" />
+
 Windows 用の GUI 版もある（WPF）。今日・今週・あとでの列で全体を見渡し、作業中は小窓で今のタスクだけを見る。
 キー1つで操作でき、`Ctrl+Alt+Space` でどのアプリからでもタスクを足せる。データは TUI 版とは分けている。
 
