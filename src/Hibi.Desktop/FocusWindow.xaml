@@ -21,6 +21,10 @@
                 </StackPanel>
             </DockPanel>
             <TextBlock x:Name="TaskTitle" FontSize="20" FontWeight="Bold" TextWrapping="Wrap" LineHeight="28" />
+            <!-- メモ（リンクはクリックか O で開く） -->
+            <Border x:Name="MemoBox" Margin="0,8,0,0" Padding="10,2,0,2" BorderBrush="{StaticResource Line}" BorderThickness="2,0,0,0" Visibility="Collapsed">
+                <TextBlock x:Name="MemoView" local:MemoText.MaxLines="10" TextWrapping="Wrap" FontSize="13" LineHeight="20" />
+            </Border>
             <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
                 <TextBlock x:Name="Timer" FontFamily="{StaticResource MonoFont}" FontSize="40" FontWeight="Bold" />
                 <TextBlock x:Name="Est" Style="{StaticResource Est}" FontSize="14" VerticalAlignment="Bottom" Margin="10,0,0,8" />

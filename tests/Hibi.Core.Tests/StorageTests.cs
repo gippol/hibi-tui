@@ -126,6 +126,12 @@ public sealed class StorageTests : IDisposable
     [InlineData("dayBoundary", "24:00")]
     [InlineData("dayBoundary", "4時")]
     [InlineData("forgottenTimerWarningHours", "0")]
+    [InlineData("forgottenTimerWarningHours", "NaN")]
+    [InlineData("forgottenTimerWarningHours", "Infinity")]
+    [InlineData("forgottenTimerWarningHours", "1e300")]
+    [InlineData("dailyCapacityHours", "0")]
+    [InlineData("dailyCapacityHours", "24.5")]
+    [InlineData("dailyCapacityHours", "NaN")]
     [InlineData("staleTaskDays", "-1")]
     [InlineData("archiveAfterDays", "0")]
     [InlineData("dataDirectory", "")]
@@ -138,7 +144,8 @@ public sealed class StorageTests : IDisposable
         switch (name)
         {
             case "dayBoundary": config.DayBoundary = value; break;
-            case "forgottenTimerWarningHours": config.ForgottenTimerWarningHours = double.Parse(value); break;
+            case "forgottenTimerWarningHours": config.ForgottenTimerWarningHours = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "dailyCapacityHours": config.DailyCapacityHours = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "staleTaskDays": config.StaleTaskDays = int.Parse(value); break;
             case "archiveAfterDays": config.ArchiveAfterDays = int.Parse(value); break;
             case "dataDirectory": config.DataDirectory = value; break;

@@ -3,6 +3,9 @@ namespace Hibi.Core;
 /// <summary><see cref="Log"/> が、<see cref="Task"/> の作業記録 <see cref="With"/> と重なる。</summary>
 public sealed record LogOverlap(WorkLog Log, TaskItem Task, WorkLog With);
 
+/// <summary>一行記法では書かない、タスクのメモ・期限・優先度（<see cref="TaskService.Update"/>）。</summary>
+public sealed record TaskDetails(string? Memo, DateOnly? Due, TaskPriority Priority);
+
 /// <summary>hibi-desktop の予定（今日・今週・あとで）・見積もり・まとまり。</summary>
 public sealed partial class TaskService
 {
@@ -94,8 +97,9 @@ public sealed partial class TaskService
 
     /// <summary>
     /// 一行記法で書き直す。タイトルは置き換え、見積もり・まとまり・プロジェクト・区切りは書いたものだけ変える。
+    /// <paramref name="details"/> を渡すと、メモ・期限・優先度もそれで置き換える（空白だけのメモ・null の期限は「なし」）。
     /// </summary>
-    public void Update(Guid id, CaptureLine.Result line)
+    public void Update(Guid id, CaptureLine.Result line, TaskDetails? details = null)
     {
         RequireValid([line]);
         var task = Get(id);
@@ -104,6 +108,7 @@ public sealed partial class TaskService
         if (line.Goal is { } g) task.GoalId = FindOrAddGoal(g).Id;
         if (line.Project is { } p) (task.Project, task.Activity) = (p, line.Activity);
         if (line.Slot is { } s && s != task.Slot) (task.Slot, task.Order) = (s, NextOrder());
+        if (details is not null) (task.Memo, task.Due, task.Priority) = (Normalize(details.Memo), details.Due, details.Priority);
         task.UpdatedAt = Now;
         OnChanged();
     }

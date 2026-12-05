@@ -235,6 +235,28 @@ public class PlanningServiceTests
     }
 
     [Fact]
+    public void 書き直すときにメモ_期限_優先度も置き換えられる()
+    {
+        var (svc, _) = Fixture.Create();
+        var t = svc.Capture(CaptureLine.Parse("A"), PlanSlot.Today);
+
+        svc.Update(t.Id, CaptureLine.Parse("A"), new TaskDetails("  ## 見出し\n- 項目  ", new DateOnly(2026, 11, 10), TaskPriority.High));
+        Assert.Equal("## 見出し\n- 項目", t.Memo);
+        Assert.Equal(new DateOnly(2026, 11, 10), t.Due);
+        Assert.Equal(TaskPriority.High, t.Priority);
+
+        // 渡さなければそのまま
+        svc.Update(t.Id, CaptureLine.Parse("A2"));
+        Assert.Equal(TaskPriority.High, t.Priority);
+
+        // 空白だけのメモ・null の期限は「なし」
+        svc.Update(t.Id, CaptureLine.Parse("A2"), new TaskDetails(" \n ", null, TaskPriority.Normal));
+        Assert.Null(t.Memo);
+        Assert.Null(t.Due);
+        Assert.Equal(TaskPriority.Normal, t.Priority);
+    }
+
+    [Fact]
     public void まとまりの進み具合と_今日動きのあるまとまりだけを出す()
     {
         var (svc, clock) = Fixture.Create();

@@ -73,7 +73,44 @@ public sealed class TaskRowVm(TaskItem task) : Observable
     public bool CanMoveLeft => PlanSlots.IndexOf(Task.Slot) > 0;
     public bool CanMoveRight => PlanSlots.IndexOf(Task.Slot) < PlanSlots.All.Count - 1;
 
-    public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+    /// <summary>優先度の印。普通なら出さない。完了したタスクにも出さない。</summary>
+    public string PriorityText => IsDone ? "" : Task.Priority switch
+    {
+        TaskPriority.High => "高",
+        TaskPriority.Low => "低",
+        _ => "",
+    };
+
+    public bool HasPriority => PriorityText.Length > 0;
+    public bool IsHighPriority => HasPriority && Task.Priority == TaskPriority.High;
+
+    /// <summary>期限の印（<c>〆12/8</c>）。完了したタスクには出さない。</summary>
+    public string DueText { get; init; } = "";
+    public bool HasDue => DueText.Length > 0;
+    public string DueTip { get; init; } = "";
+
+    /// <summary>期限切れ（朱で出す）。</summary>
+    public bool IsOverdue { get; init; }
+
+    /// <summary>期限が今日か明日（黄土で出す）。</summary>
+    public bool IsDueSoon { get; init; }
+
+    public string? Memo => Task.Memo;
+    public bool HasMemo => !IsDone && !string.IsNullOrWhiteSpace(Task.Memo);
+
+    /// <summary>メモは選んでいる行だけ広げて出す。</summary>
+    public bool ShowMemo => IsSelected && HasMemo;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value) return;
+            Set(ref _isSelected, value);
+            Raise(nameof(ShowMemo));
+        }
+    }
     public bool IsRunning { get => _isRunning; private set => Set(ref _isRunning, value); }
     public bool IsStopped => !IsRunning;
     public string SpentText { get => _spentText; private set => Set(ref _spentText, value); }
@@ -95,8 +132,15 @@ public sealed class TaskRowVm(TaskItem task) : Observable
     {
         var goal = service.FindGoal(task.GoalId);
         var color = goal is null ? default : GoalPalette.Of(service, goal.Id);
+        var today = service.Today;
+        var due = task.Due is { } d && !task.IsCompleted ? d : (DateOnly?)null;
+        var overdue = service.IsOverdue(task);
         var vm = new TaskRowVm(task)
         {
+            DueText = due is { } dd ? "〆" + Hibi.Core.DueText.Label(dd, today) + (overdue ? " 切れ" : "") : "",
+            DueTip = due is { } dt ? $"期限 {dt:yyyy-MM-dd}" + (overdue ? "（過ぎています）" : "") : "",
+            IsOverdue = overdue,
+            IsDueSoon = !overdue && due is { } ds && ds.DayNumber - today.DayNumber <= 1,
             HasGoal = goal is not null,
             GoalName = goal?.Name ?? "",
             ChipForeground = goal is null ? null : GoalPalette.Brush(color),
@@ -116,6 +160,9 @@ public sealed class ColumnVm
     public required IReadOnlyList<TaskRowVm> Done { get; init; }
     public int Count => Tasks.Count;
     public string CountText => $"{Tasks.Count} 件";
+
+    /// <summary>タスクがないときの文言（絞り込み中なら「当てはまるものがない」）。</summary>
+    public string EmptyText { get; init; } = "ここにタスクはありません";
     public required string SumText { get; init; }
     public bool IsEmpty => Tasks.Count == 0;
     public bool HasDone => Done.Count > 0;
@@ -189,6 +236,9 @@ public sealed class PickerItemVm : Observable
 
 /// <summary>入れる先の切り替えボタン。</summary>
 public sealed record SlotOptionVm(PlanSlot Slot, string Label, bool IsSelected, string Shortcut);
+
+/// <summary>優先度の切り替えボタン（書き直す窓）。</summary>
+public sealed record PriorityOptionVm(TaskPriority Priority, string Label, bool IsSelected, string Shortcut);
 
 /// <summary>名前の候補の1つ。</summary>
 public sealed class SuggestVm : Observable

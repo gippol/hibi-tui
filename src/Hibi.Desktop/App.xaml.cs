@@ -56,7 +56,7 @@ public partial class App : Application
         }
 
         var service = new TaskService(data, new BusinessDayCalendar(_config.DayBoundaryTime), TimeProvider.System);
-        var main = new MainWindow(service, store, _config);
+        var main = new MainWindow(service, store, _config, ConfigPath);
         MainWindow = main;
         main.Show();
     }

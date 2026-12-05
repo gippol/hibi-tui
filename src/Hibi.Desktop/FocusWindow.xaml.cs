@@ -48,6 +48,8 @@ public partial class FocusWindow : Window
         if (task is not null)
         {
             TaskTitle.Text = task.Title;
+            MemoText.SetMemo(MemoView, task.Memo);
+            MemoBox.Visibility = string.IsNullOrWhiteSpace(task.Memo) ? Visibility.Collapsed : Visibility.Visible;
             if (Service.FindGoal(task.GoalId) is { } goal)
             {
                 var c = GoalPalette.Of(Service, goal.Id);
@@ -137,6 +139,7 @@ public partial class FocusWindow : Window
                 case Key.S: Split(); break;
                 case Key.A: _main.OpenCapture(CaptureMode.Add); break;
                 case Key.E when task is not null: _main.OpenCapture(CaptureMode.Edit, task); break;
+                case Key.O when task is not null: _main.OpenLinks(task); break;
                 case Key.F or Key.Escape: _main.ShowMain(); break;
                 default: handled = false; break;
             }

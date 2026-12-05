@@ -32,9 +32,12 @@ public sealed class AppConfig
 
     [JsonIgnore]
     public TimeSpan ForgottenTimerWarning =>
-        ForgottenTimerWarningHours > 0
+        IsValidWarningHours(ForgottenTimerWarningHours)
             ? TimeSpan.FromHours(ForgottenTimerWarningHours)
             : throw new ConfigException("forgottenTimerWarningHours は 0 より大きい値にしてください。");
+
+    /// <summary>止め忘れの警告に使える時間か。0 より大きく、NaN・無限大・TimeSpan に入らない大きさでない。</summary>
+    public static bool IsValidWarningHours(double hours) => hours > 0 && hours < TimeSpan.MaxValue.TotalHours;
 
     private static string Expand(string path) => Path.GetFullPath(Environment.ExpandEnvironmentVariables(path));
 
@@ -79,7 +82,8 @@ public sealed class AppConfig
             throw new ConfigException("staleTaskDays は 0 以上にしてください（0 なら保留を使わない）。");
         if (ArchiveAfterDays < 1)
             throw new ConfigException("archiveAfterDays は 1 以上にしてください。");
-        if (DailyCapacityHours is <= 0 or > 24)
+        // NaN は比べるとどれも false になるので、入るほうで確かめる
+        if (DailyCapacityHours is not (> 0 and <= 24))
             throw new ConfigException("dailyCapacityHours は 0 より大きく 24 以下にしてください。");
     }
 

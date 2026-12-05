@@ -155,6 +155,26 @@ public class TaskFilterTests
         Assert.False(TaskFilter.Matches(T("API修正"), "#a"));
         Assert.True(TaskFilter.Matches(T("API修正"), "#"));
     }
+
+    [Theory]
+    [InlineData("認証", true)]         // まとまりの名前にも当たる
+    [InlineData(">認", true)]          // > はまとまりだけ
+    [InlineData("＞認", true)]         // 全角でも
+    [InlineData(">api", false)]
+    [InlineData("＃back", true)]
+    [InlineData("メモの中身", false)]  // メモは探さない
+    public void まとまりの名前でも絞り込みメモは探さない(string query, bool expected)
+    {
+        var task = new TaskItem { Title = "API修正", Project = "backend", Memo = "メモの中身" };
+        Assert.Equal(expected, TaskFilter.Matches(task, query, "認証まわり"));
+    }
+
+    [Fact]
+    public void まとまりがなければ山かっこの語に当たらない()
+    {
+        Assert.False(TaskFilter.Matches(T("API修正"), ">a"));
+        Assert.True(TaskFilter.Matches(T("API修正"), ">"));
+    }
 }
 
 public class ProjectListTests

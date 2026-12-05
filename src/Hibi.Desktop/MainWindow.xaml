@@ -22,6 +22,10 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <Button Style="{StaticResource CheckBtn}" Tag="{Binding IsDone}" Click="OnToggleDone" VerticalAlignment="Center"
                             AutomationProperties.Name="完了" ToolTip="完了 (D)" />
                     <WrapPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
@@ -33,8 +37,22 @@
                         </Border>
                         <TextBlock Text="{Binding ProjectText}" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Cursor="Hand"
                                    MouseLeftButtonDown="OnProjectClick" ToolTip="プロジェクトを付け替える (P)"
-                                   Visibility="{Binding HasProject, Converter={StaticResource Visible}}" />
+                                   Visibility="{Binding HasProject, Converter={StaticResource Visible}}" Margin="0,0,6,0" />
+                        <Border x:Name="Pri" Style="{StaticResource Chip}" BorderBrush="{StaticResource Faint}" Margin="0,2,6,2" ToolTip="優先度（E で変える）"
+                                Visibility="{Binding HasPriority, Converter={StaticResource Visible}}">
+                            <TextBlock x:Name="PriText" Text="{Binding PriorityText}" Foreground="{StaticResource Faint}" FontSize="11" FontWeight="Bold" />
+                        </Border>
+                        <TextBlock x:Name="Due" Text="{Binding DueText}" ToolTip="{Binding DueTip}" Foreground="{StaticResource Muted}" FontSize="12"
+                                   VerticalAlignment="Center" Margin="0,0,6,0" Visibility="{Binding HasDue, Converter={StaticResource Visible}}" />
+                        <Path Data="{StaticResource IconMemo}" Style="{StaticResource LineIcon}" Stroke="{StaticResource Faint}" Width="12" Height="12"
+                              VerticalAlignment="Center" ToolTip="メモあり（選ぶと出る）" Visibility="{Binding HasMemo, Converter={StaticResource Visible}}" />
                     </WrapPanel>
+                    <!-- メモ: 選んでいる行だけ広げる -->
+                    <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Margin="10,6,8,2" Padding="10,2,0,2"
+                            BorderBrush="{StaticResource Line}" BorderThickness="2,0,0,0"
+                            Visibility="{Binding ShowMemo, Converter={StaticResource Visible}}">
+                        <TextBlock local:MemoText.MaxLines="8" local:MemoText.Memo="{Binding Memo}" TextWrapping="Wrap" FontSize="13" LineHeight="20" />
+                    </Border>
                     <TextBlock Grid.Column="2" Text="{Binding SpentText}" Style="{StaticResource Est}" Foreground="{StaticResource Accent}" Margin="0,0,8,0" />
                     <TextBlock x:Name="Est" Grid.Column="3" Text="{Binding EstimateText}" Style="{StaticResource Est}" Margin="0,0,6,0" />
                     <StackPanel x:Name="Acts" Grid.Column="4" Orientation="Horizontal" Opacity="0.35">
@@ -75,6 +93,18 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding NoEstimate}" Value="True">
                     <Setter TargetName="Est" Property="Foreground" Value="{StaticResource Warn}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsHighPriority}" Value="True">
+                    <Setter TargetName="Pri" Property="BorderBrush" Value="{StaticResource Accent}" />
+                    <Setter TargetName="PriText" Property="Foreground" Value="{StaticResource Accent}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDueSoon}" Value="True">
+                    <Setter TargetName="Due" Property="Foreground" Value="{StaticResource Warn}" />
+                    <Setter TargetName="Due" Property="FontWeight" Value="Bold" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                    <Setter TargetName="Due" Property="Foreground" Value="{StaticResource Accent}" />
+                    <Setter TargetName="Due" Property="FontWeight" Value="Bold" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsDone}" Value="True">
                     <Setter TargetName="Title" Property="TextDecorations" Value="Strikethrough" />
@@ -126,6 +156,9 @@
                                 <TextBlock Text="さっと追加" VerticalAlignment="Center" Margin="0,0,8,0" />
                                 <ContentControl Style="{StaticResource Kbd}" Content="A" Foreground="{StaticResource OnAccent}" />
                             </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Btn}" Click="OnSettings" Margin="0,0,8,0" Padding="9,0" ToolTip="設定（C）">
+                            <Path Data="{StaticResource IconSettings}" Style="{StaticResource LineIcon}" Width="15" Height="15" />
                         </Button>
                         <Button Style="{StaticResource Btn}" Click="OnHelp" ToolTip="ショートカット一覧" Padding="10,0">
                             <ContentControl Style="{StaticResource Kbd}" Content="?" Margin="4,0,0,0" />
@@ -197,10 +230,27 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="まとまり" FontSize="13" FontWeight="Bold" />
-                        <TextBlock Text="クリックか G で絞り込み" FontSize="12" Foreground="{StaticResource Faint}" Margin="10,0,0,0" />
-                    </StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <!-- 文字で絞り込む（/）。タイトル・プロジェクト・まとまりの名前に当たる -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <TextBlock x:Name="FilterInfo" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <Grid Width="300">
+                                <TextBox x:Name="FilterInput" Style="{StaticResource Input}" FontSize="13" Padding="28,5,8,5"
+                                         InputMethod.IsInputMethodEnabled="True" TextChanged="OnFilterTextChanged"
+                                         GotKeyboardFocus="OnFilterFocusChanged" LostKeyboardFocus="OnFilterFocusChanged"
+                                         AutomationProperties.Name="文字で絞り込み" />
+                                <Path Data="{StaticResource IconSearch}" Style="{StaticResource LineIcon}" Stroke="{StaticResource Muted}" Width="13" Height="13"
+                                      HorizontalAlignment="Left" Margin="10,0,0,0" IsHitTestVisible="False" />
+                                <TextBlock x:Name="FilterPlaceholder" Text="文字で絞り込み" FontSize="13" Foreground="{StaticResource Faint}"
+                                           VerticalAlignment="Center" Margin="30,0,0,0" IsHitTestVisible="False" />
+                                <ContentControl x:Name="FilterKey" Style="{StaticResource Kbd}" Content="/" HorizontalAlignment="Right" Margin="0,0,4,0" IsHitTestVisible="False" />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <TextBlock Text="まとまり" FontSize="13" FontWeight="Bold" />
+                            <TextBlock Text="クリックか G で絞り込み" FontSize="12" Foreground="{StaticResource Faint}" Margin="10,0,0,0" />
+                        </StackPanel>
+                    </DockPanel>
                     <ItemsControl x:Name="Goals" Focusable="False" Margin="0,0,0,16">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -285,7 +335,7 @@
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,4,0">
                                         <StackPanel>
                                             <ItemsControl ItemsSource="{Binding Tasks}" ItemTemplate="{StaticResource TaskRow}" Focusable="False" />
-                                            <TextBlock Text="ここにタスクはありません" Foreground="{StaticResource Faint}" FontSize="13" HorizontalAlignment="Center" Margin="0,18"
+                                            <TextBlock Text="{Binding EmptyText}" Foreground="{StaticResource Faint}" FontSize="13" HorizontalAlignment="Center" Margin="0,18"
                                                        Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
                                             <StackPanel Visibility="{Binding HasDone, Converter={StaticResource Visible}}">
                                                 <Border BorderBrush="{StaticResource Ink}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,6,0,4">
@@ -360,9 +410,10 @@
         <!-- ショートカット一覧 -->
         <Grid x:Name="Help" Background="{StaticResource Backdrop}" Visibility="Collapsed" MouseLeftButtonDown="OnHelpBackdrop">
             <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Ink}" BorderThickness="1,4,1,1"
-                    Width="680" VerticalAlignment="Top" Margin="0,80,0,0" Padding="22,20">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,14">
+                    Width="680" VerticalAlignment="Top" Margin="0,48,0,32" Padding="22,20">
+                <!-- 窓が低いと入りきらないので、一覧はスクロールできるようにする -->
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
                         <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Click="OnHelp">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="閉じる" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -372,6 +423,7 @@
                         <TextBlock Text="ショートカット" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
                         <TextBlock Text="キー1つで動く" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,2,0,0" />
                     </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <ItemsControl x:Name="HelpGroups" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -411,7 +463,8 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
             </Border>
         </Grid>
     </Grid>

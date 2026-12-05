@@ -60,5 +60,9 @@ internal static class KeyRead
 
     public static bool IsMinus(Key k) => k is Key.OemMinus or Key.Subtract;
 
+    /// <summary>? （Shift+/）か F1。</summary>
     public static bool IsHelp(Key k) => k is Key.OemQuestion or Key.F1;
+
+    /// <summary>/ （Shift なし。テンキーの / も）。? と同じキーなので、<see cref="IsHelp"/> より先に見る。</summary>
+    public static bool IsFilter(Key k, bool shifted) => k == Key.Divide || (k == Key.OemQuestion && !shifted);
 }
