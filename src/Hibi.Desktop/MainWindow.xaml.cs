@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private HwndSource? _source;
     private bool _hotKey;
     private bool _quitting;
+    private bool _saveFailed; // 最後の保存（OnChanged）が失敗したか
 
     internal MainWindow(TaskService service, TaskStore store, AppConfig config)
     {
@@ -170,9 +171,11 @@ public partial class MainWindow : Window
         try
         {
             _store.Save(_service.Data);
+            _saveFailed = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            _saveFailed = true;
             ShowStatus($"保存できませんでした: {ex.Message}");
         }
         Refresh();
@@ -301,6 +304,43 @@ public partial class MainWindow : Window
         if (answer != MessageBoxResult.Yes) return;
         _selectedId = NeighborOf(task.Id);
         Try(() => _service.Delete(task.Id));
+    }
+
+    /// <summary>古い完了タスクをアーカイブに移す（<see cref="TaskArchive"/>）。件数を見せて確認し、先にバックアップを取る。</summary>
+    private void ArchiveOld()
+    {
+        var days = _config.ArchiveAfterDays;
+        var plan = TaskArchive.Plan(_service, days);
+        if (plan.Count == 0)
+        {
+            ShowStatus($"アーカイブに移すものはありません（完了してから {days} 日以上触っていないタスクを移します）");
+            return;
+        }
+        var files = string.Join("\n", plan.Select(p => $"  {Path.GetFileName(_store.ArchivePath(p.Year))}  {p.Count} 件"));
+        var message =
+            $"完了してから {days} 日以上触っていないタスク {plan.Sum(p => p.Count)} 件を、\n" +
+            $"{_store.ArchiveDirectory} に移しますか？\n\n{files}\n\n" +
+            "プロジェクト・作業分類の候補と、まとまりの進み具合の数から外れます（まとまりの名前は残ります）。\n" +
+            "過去の日報・週報・月報には今までどおり入ります。\n" +
+            "移す前に tasks.json のバックアップを取ります。戻す機能はありません。";
+        var answer = MessageBox.Show(DialogOwner(), message, "古い完了タスクをアーカイブ",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        try
+        {
+            _store.Backup(_service.Now);
+            var moved = TaskArchive.Archive(_service, _store, days); // tasks.json は Changed で保存される
+            // tasks.json の保存に失敗しても、アーカイブと両方に残るだけ（tasks.json のほうが使われる）。成功の知らせで隠さない
+            ShowStatus(_saveFailed
+                ? $"{moved} 件をアーカイブに書きましたが、tasks.json を保存できませんでした（次に保存できたときに外れます）"
+                : $"{moved} 件をアーカイブに移しました: {_store.ArchiveDirectory}");
+        }
+        catch (Exception ex) when (ex is DataLoadException or IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(DialogOwner(), $"アーカイブできませんでした（何も移していません）:\n{ex.Message}", "アーカイブ",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     /// <summary>その日のふり返り（課題・学び・所感）を窓で書かせる。キャンセルなら null。</summary>
@@ -722,6 +762,7 @@ public partial class MainWindow : Window
             case Key.M when task is not null: OpenPicker(PickKind.Goal, task); break;
             case Key.P when task is not null: OpenPicker(PickKind.Project, task); break;
             case Key.E or Key.Enter when task is not null: OpenCapture(CaptureMode.Edit, task); break;
+            case Key.X when Shifted: ArchiveOld(); break;
             case Key.Delete or Key.X when task is not null: Delete(task); break;
             case Key.Space or Key.T or Key.D or Key.S or Key.M or Key.P or Key.E or Key.Enter or Key.Delete or Key.X: break;
             default: return false;
