@@ -56,6 +56,7 @@
             <TextBlock Margin="0,0,16,4"><Run Text="&gt;名前" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> まとまり（スペースは _）</TextBlock>
             <TextBlock Margin="0,0,16,4"><Run Text="#名前" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> プロジェクト</TextBlock>
             <TextBlock Margin="0,0,16,4"><Run x:Name="SlotLegend" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> 入れる先</TextBlock>
+            <TextBlock Margin="0,0,16,4"><Run Text="*毎日  *平日  *月水金  *毎月15日" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> 繰り返し</TextBlock>
         </WrapPanel>
 
         <Border x:Name="PreviewBox" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="1"
@@ -67,6 +68,8 @@
                             <DockPanel>
                                 <TextBlock Text="{Binding SlotLabel}" FontSize="11" Foreground="{StaticResource Muted}" Width="48" VerticalAlignment="Center" />
                                 <TextBlock x:Name="Est" DockPanel.Dock="Right" Text="{Binding EstimateText}" Style="{StaticResource Est}" Margin="8,0,0,0" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding RepeatText}" FontSize="12" Foreground="{StaticResource Muted}" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" Visibility="{Binding HasRepeat, Converter={StaticResource Visible}}" />
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding ProjectText}" FontSize="12" Foreground="{StaticResource Muted}" Margin="8,0,0,0"
                                            VerticalAlignment="Center" Visibility="{Binding HasProject, Converter={StaticResource Visible}}" />
                                 <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Background="{Binding ChipBackground}" BorderBrush="{Binding ChipForeground}" Margin="8,0,0,0"

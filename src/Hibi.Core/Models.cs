@@ -14,8 +14,9 @@ public sealed class TaskData
     /// 7: TaskItem.Activity を追加（省略時は null）。
     /// 8: ArchivedThrough を追加（省略時は null）。
     /// 9: Goals と TaskItem.EstimateMinutes / GoalId / Slot を追加（hibi-desktop 用。省略時は既定値）。
+    /// 10: Repeats と TaskItem.RepeatId を追加（hibi-desktop 用。省略時は空・null）。
     /// </summary>
-    public const int CurrentSchemaVersion = 9;
+    public const int CurrentSchemaVersion = 10;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public List<TaskItem> Tasks { get; set; } = [];
@@ -31,6 +32,9 @@ public sealed class TaskData
 
     /// <summary>まとまり（終わりのある目標）。タスクは <see cref="TaskItem.GoalId"/> で属する。</summary>
     public List<Goal> Goals { get; set; } = [];
+
+    /// <summary>繰り返し（<see cref="Repeat"/>）。タスクは <see cref="TaskItem.RepeatId"/> で属する。</summary>
+    public List<Repeat> Repeats { get; set; } = [];
 }
 
 /// <summary>まとまり: いくつかの小さなタスクで終わらせる目標（例: 認証まわりの実装）。</summary>
@@ -76,6 +80,9 @@ public sealed class TaskItem
 
     /// <summary>いつやるか（今日・今週・あとで）。</summary>
     public PlanSlot Slot { get; set; } = PlanSlot.Later;
+
+    /// <summary>この回を出した繰り返し（<see cref="Repeat"/>）。null なら繰り返さない。</summary>
+    public Guid? RepeatId { get; set; }
 
     public DateTimeOffset? CompletedAt { get; set; }
     public List<WorkLog> WorkLogs { get; set; } = [];
