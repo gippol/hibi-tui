@@ -118,6 +118,24 @@ public class MonthlyReportTests
     }
 
     [Fact]
+    public void 日報の場所はWriteが書くところと同じ()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hibi-test-" + Guid.NewGuid());
+        try
+        {
+            var day = new DateOnly(2026, 12, 5);
+            Assert.False(File.Exists(ReportWriter.DailyPath(dir, day)));
+            var path = ReportWriter.Write(dir, day, "x");
+            Assert.Equal(Path.Combine(dir, "2026-12-05.md"), path);
+            Assert.Equal(path, ReportWriter.DailyPath(dir, day));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void 月報はYYYY_MMの名前で保存する()
     {
         var dir = Path.Combine(Path.GetTempPath(), "hibi-test-" + Guid.NewGuid());

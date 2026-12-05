@@ -1,0 +1,46 @@
+<Window x:Class="Hibi.Desktop.DayPickWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="日を選ぶ" Width="500" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Style="{StaticResource PaperWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterOwner"
+        InputMethod.IsInputMethodEnabled="False" Focusable="True" PreviewKeyDown="OnPreviewKeyDown">
+    <StackPanel Margin="22,18,22,20">
+        <TextBlock x:Name="Heading" FontSize="17" FontWeight="Bold" />
+        <TextBlock Text="どの日のものかを選んでください" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,6,0,14" />
+
+        <Border BorderBrush="{StaticResource Ink}" BorderThickness="1" Padding="10,12">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button Style="{StaticResource IconBtn}" Click="OnPrev" ToolTip="前の日（←）">
+                        <Path Data="{StaticResource IconLeft}" Style="{StaticResource LineIcon}" Width="14" Height="14" />
+                    </Button>
+                    <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                        <TextBlock x:Name="DayText" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="DaySub" FontSize="12" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <Button x:Name="Next" Grid.Column="2" Style="{StaticResource IconBtn}" Click="OnNext" ToolTip="次の日（→）">
+                        <Path Data="{StaticResource IconRight}" Style="{StaticResource LineIcon}" Width="14" Height="14" />
+                    </Button>
+                </Grid>
+                <!-- その日に何があったか（選ぶ手がかり） -->
+                <StackPanel Margin="8,12,8,0">
+                    <TextBlock x:Name="Worked" FontSize="13" TextWrapping="Wrap" />
+                    <TextBlock x:Name="Notes" FontSize="13" Margin="0,3,0,0" />
+                    <TextBlock x:Name="Report" FontSize="13" Margin="0,3,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock FontSize="12" Foreground="{StaticResource Faint}" Margin="2,10,0,0" TextWrapping="Wrap"
+                   Text="←→: 1日  ↑↓: 1週  PgUp / PgDn: 1か月  Enter: 決める  Esc: キャンセル" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Style="{StaticResource Btn}" Content="キャンセル" Click="OnCancel" Margin="0,0,8,0" />
+            <Button Style="{StaticResource PrimaryBtn}" Content="この日にする" Click="OnOk" />
+        </StackPanel>
+    </StackPanel>
+</Window>
