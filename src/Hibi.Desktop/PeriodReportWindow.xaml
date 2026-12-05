@@ -1,0 +1,41 @@
+<Window x:Class="Hibi.Desktop.PeriodReportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="週報・月報" Width="760" Height="640" MinWidth="560" MinHeight="420" ShowInTaskbar="False"
+        Style="{StaticResource PaperWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterOwner"
+        InputMethod.IsInputMethodEnabled="False" Focusable="True" PreviewKeyDown="OnPreviewKeyDown">
+    <DockPanel Margin="22,18,22,20">
+        <DockPanel DockPanel.Dock="Top">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="WeekTab" Style="{StaticResource TabBtn}" Content="週報  W" Click="OnWeekTab" />
+                <Button x:Name="MonthTab" Style="{StaticResource TabBtn}" Content="月報  M" Click="OnMonthTab" Margin="4,0,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource IconBtn}" Click="OnPrev" ToolTip="前の期間（←）">
+                    <Path Data="{StaticResource IconLeft}" Style="{StaticResource LineIcon}" Width="14" Height="14" />
+                </Button>
+                <TextBlock x:Name="Heading" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" Margin="6,0" />
+                <Button x:Name="Next" Style="{StaticResource IconBtn}" Click="OnNext" ToolTip="次の期間（→）">
+                    <Path Data="{StaticResource IconRight}" Style="{StaticResource LineIcon}" Width="14" Height="14" />
+                </Button>
+                <TextBlock x:Name="Sub" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0,0,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="←→: 期間  W / M: 週報・月報  Enter: 書き出す  Esc: 閉じる" FontSize="12"
+                       Foreground="{StaticResource Faint}" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource Btn}" Content="閉じる" Click="OnCancel" Margin="0,0,8,0" />
+                <Button x:Name="Ok" Style="{StaticResource PrimaryBtn}" Click="OnOk" />
+            </StackPanel>
+        </DockPanel>
+        <TextBlock x:Name="Error" DockPanel.Dock="Bottom" Foreground="{StaticResource Warn}" FontSize="13" TextWrapping="Wrap"
+                   Margin="0,10,0,0" Visibility="Collapsed" />
+
+        <!-- 中身の下見（読むだけ。選んでコピーはできる） -->
+        <TextBox x:Name="Preview" Style="{StaticResource Input}" Margin="0,12,0,0" IsReadOnly="True" IsTabStop="False"
+                 TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" FontSize="13" />
+    </DockPanel>
+</Window>
