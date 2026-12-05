@@ -116,7 +116,7 @@ public partial class FocusWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) != 0) return;
+        if (KeyRead.HasCommandModifier) return;
         var key = KeyRead.Of(e);
         var task = Service.FocusTask();
         var handled = true;
@@ -132,7 +132,7 @@ public partial class FocusWindow : Window
         {
             switch (key)
             {
-                case Key.Space when task is not null && (Keyboard.Modifiers & ModifierKeys.Shift) != 0: _main.StartOrStopAt(task); break;
+                case Key.Space when task is not null && KeyRead.Shift: _main.StartOrStopAt(task); break;
                 case Key.Space: Toggle(); break;
                 case Key.T when task is not null: _main.EditWorkLogs(task); break;
                 case Key.D: CompleteNext(); break;

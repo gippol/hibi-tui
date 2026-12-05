@@ -50,6 +50,26 @@ internal static class GoalPalette
     }
 }
 
+/// <summary>いくつもの画面で同じに出す文言。</summary>
+internal static class Labels
+{
+    /// <summary>優先度の名前（高・普通・低）。</summary>
+    public static string Priority(TaskPriority p) => p switch
+    {
+        TaskPriority.High => "高",
+        TaskPriority.Low => "低",
+        _ => "普通",
+    };
+
+    /// <summary>まとまりの残り（「残り 2h・3件」、すべて終わっていれば「すべて完了・5件」）。</summary>
+    public static string GoalRemaining(TaskService service, Guid goalId)
+    {
+        var (_, total, remaining) = service.GoalProgress(goalId);
+        var open = service.Data.Tasks.Count(t => t.GoalId == goalId && !t.IsCompleted);
+        return open > 0 ? $"残り {Estimate.Format(remaining)}・{open}件" : $"すべて完了・{total}件";
+    }
+}
+
 /// <summary>一覧の1行。</summary>
 public sealed class TaskRowVm(TaskItem task) : Observable
 {
@@ -74,12 +94,7 @@ public sealed class TaskRowVm(TaskItem task) : Observable
     public bool CanMoveRight => PlanSlots.IndexOf(Task.Slot) < PlanSlots.All.Count - 1;
 
     /// <summary>優先度の印。普通なら出さない。完了したタスクにも出さない。</summary>
-    public string PriorityText => IsDone ? "" : Task.Priority switch
-    {
-        TaskPriority.High => "高",
-        TaskPriority.Low => "低",
-        _ => "",
-    };
+    public string PriorityText => IsDone || Task.Priority == TaskPriority.Normal ? "" : Labels.Priority(Task.Priority);
 
     public bool HasPriority => PriorityText.Length > 0;
     public bool IsHighPriority => HasPriority && Task.Priority == TaskPriority.High;

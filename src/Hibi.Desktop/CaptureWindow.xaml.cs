@@ -59,7 +59,6 @@ public partial class CaptureWindow : Window
             case CaptureMode.Edit:
                 Title = Heading.Text = "書き直す";
                 Sub.Text = "タイトルは置き換え、記法で書いたものだけ変わります";
-                Hint.Text = "1行で書いてください";
                 Hint.Text = "1行で書いてください。期限・優先度・メモは下の欄で";
                 Input.Text = _initialLine = CaptureLine.Format(target!, service.FindGoal(target!.GoalId)?.Name);
                 Input.AcceptsReturn = false;
@@ -240,15 +239,8 @@ public partial class CaptureWindow : Window
 
     private void UpdatePriorityButtons() =>
         PriorityOptions.ItemsSource = Priorities
-            .Select((p, i) => new PriorityOptionVm(p, PriorityLabel(p), p == _priority, $"Ctrl+{i + 1}"))
+            .Select((p, i) => new PriorityOptionVm(p, Labels.Priority(p), p == _priority, $"Ctrl+{i + 1}"))
             .ToList();
-
-    private static string PriorityLabel(TaskPriority p) => p switch
-    {
-        TaskPriority.High => "高",
-        TaskPriority.Low => "低",
-        _ => "普通",
-    };
 
     private void OnPriority(object sender, RoutedEventArgs e)
     {
@@ -344,13 +336,11 @@ public partial class CaptureWindow : Window
     {
         if (kind == NameKind.Goal && _service.Data.Goals.Find(g => g.Name == name) is { } goal)
         {
-            var (_, total, remaining) = _service.GoalProgress(goal.Id);
-            var open = _service.Data.Tasks.Count(t => t.GoalId == goal.Id && !t.IsCompleted);
             return new SuggestVm
             {
                 Name = name,
                 Color = GoalPalette.Brush(GoalPalette.Of(_service, goal.Id)),
-                Detail = open > 0 ? $"残り {Estimate.Format(remaining)}・{open}件" : $"すべて完了・{total}件",
+                Detail = Labels.GoalRemaining(_service, goal.Id),
             };
         }
         if (kind == NameKind.Slot && PlanSlots.All.FirstOrDefault(x => x.Label == name) is { } slot)
@@ -425,7 +415,7 @@ public partial class CaptureWindow : Window
             }
         }
         var key = KeyRead.Of(e);
-        var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        var ctrl = KeyRead.Ctrl;
         if (e.Key == Key.Escape)
         {
             Close();
