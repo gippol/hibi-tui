@@ -81,7 +81,10 @@ public sealed class TaskItem
     /// <summary>いつやるか（今日・今週・あとで）。</summary>
     public PlanSlot Slot { get; set; } = PlanSlot.Later;
 
-    /// <summary>この回を出した繰り返し（<see cref="Repeat"/>）。null なら繰り返さない。</summary>
+    /// <summary>
+    /// この回を出した繰り返し（<see cref="Repeat"/>）。null なら繰り返しの回ではない。
+    /// 繰り返しを止めたあとも、完了した回には残る（その繰り返しはもうない）。
+    /// </summary>
     public Guid? RepeatId { get; set; }
 
     public DateTimeOffset? CompletedAt { get; set; }

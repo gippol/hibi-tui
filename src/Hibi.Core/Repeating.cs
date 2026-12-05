@@ -150,12 +150,15 @@ public sealed partial class TaskService
         CopyTemplate(task, repeat);
     }
 
-    /// <summary>繰り返しをやめる。今までの回はふつうのタスクとして残す。</summary>
+    /// <summary>
+    /// 繰り返しをやめる。終わっていない回はふつうのタスクに戻す。完了した回は <see cref="TaskItem.RepeatId"/> を残し、
+    /// 繰り返しの回だったことがわかるようにする（まとまりの進み具合に数えないため。<see cref="GoalProgress"/>）。
+    /// </summary>
     private void StopRepeat(Repeat repeat)
     {
         Data.Repeats.Remove(repeat);
         foreach (var t in Data.Tasks)
-            if (t.RepeatId == repeat.Id) t.RepeatId = null;
+            if (t.RepeatId == repeat.Id && !t.IsCompleted) t.RepeatId = null;
     }
 
     /// <summary>

@@ -139,8 +139,9 @@ public partial class MainWindow : Window
                 IsSelected = _filterGoal == g.Id,
                 Color = GoalPalette.Brush(GoalPalette.Of(_service, g.Id)),
                 Ratio = total == 0 ? 0 : (double)done / total,
-                ProgressText = $"{done}/{total} 完了",
-                RemainingText = "残り " + Estimate.Format(remaining),
+                // 繰り返しの回は数えないので、繰り返しのタスクしかないまとまりは 0 件になる
+                ProgressText = total == 0 ? "繰り返しのみ" : $"{done}/{total} 完了",
+                RemainingText = total == 0 ? "" : "残り " + Estimate.Format(remaining),
             });
         }
         return goals;
