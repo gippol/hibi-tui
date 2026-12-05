@@ -218,6 +218,9 @@ public static class ReportWriter
     public static string Write(string reportDirectory, DateOnly day, string markdown) =>
         WriteFile(reportDirectory, BusinessDayCalendar.Key(day), markdown);
 
+    /// <summary>その日の日報のファイルの場所（<see cref="Write"/> が書くところ。あるとは限らない）。</summary>
+    public static string DailyPath(string reportDirectory, DateOnly day) => PathOf(reportDirectory, BusinessDayCalendar.Key(day));
+
     /// <summary>月報: &lt;日報フォルダ&gt;\YYYY-MM.md</summary>
     public static string WriteMonthly(string reportDirectory, DateOnly month, string markdown) =>
         WriteFile(reportDirectory, ReportPeriod.MonthOf(month).Name, markdown);
@@ -226,9 +229,11 @@ public static class ReportWriter
     public static string WriteWeekly(string reportDirectory, ReportPeriod week, string markdown) =>
         WriteFile(reportDirectory, week.Name, markdown);
 
+    private static string PathOf(string reportDirectory, string name) => Path.Combine(reportDirectory, $"{name}.md");
+
     private static string WriteFile(string reportDirectory, string name, string markdown)
     {
-        var path = Path.Combine(reportDirectory, $"{name}.md");
+        var path = PathOf(reportDirectory, name);
         AtomicFile.WriteAllText(path, markdown);
         return path;
     }

@@ -303,30 +303,74 @@ public partial class MainWindow : Window
         Try(() => _service.Delete(task.Id));
     }
 
-    /// <summary>今日のふり返り（課題・学び・所感）を窓で書かせる。キャンセルなら null。</summary>
+    /// <summary>その日のふり返り（課題・学び・所感）を窓で書かせる。キャンセルなら null。</summary>
     private DayNotes? AskNotes(DateOnly day, string okLabel)
     {
         var window = new NotesWindow("ふり返り", BusinessDayCalendar.Key(day), _service.GetNotes(day), okLabel) { Owner = DialogOwner() };
         return window.ShowDialog() == true ? window.Result : null;
     }
 
-    private void EditNotes()
+    /// <summary>過去の業務日を選ばせる（最初は前の日）。キャンセルなら null。</summary>
+    private DateOnly? AskPastDay(string heading)
     {
-        var day = _service.Today;
-        if (AskNotes(day, "保存") is not { } notes) return;
-        _service.SetNotes(day, notes);
-        ShowStatus("ふり返りを保存しました");
+        var today = _service.Today;
+        var window = new DayPickWindow(heading, _service, from => TaskArchive.ViewFrom(_service, _store, from),
+            _config.ReportDirectoryPath, today.AddDays(-1)) { Owner = DialogOwner() };
+        return window.ShowDialog() == true ? window.Result : null;
     }
 
-    private void Report()
+    /// <summary>知らせに出す日の名前: 今日なら空、ほかは「12/5 の」（年が違えば「2025/12/5 の」）。</summary>
+    private string DayLabel(DateOnly day)
     {
-        var day = _service.Today;
+        var today = _service.Today;
+        if (day == today) return "";
+        return day.Year == today.Year ? $"{day.Month}/{day.Day} の" : $"{day.Year}/{day.Month}/{day.Day} の";
+    }
+
+    private void EditNotes(DateOnly day)
+    {
+        if (AskNotes(day, "保存") is not { } notes) return;
+        _service.SetNotes(day, notes);
+        ShowStatus($"{DayLabel(day)}ふり返りを保存しました");
+    }
+
+    private void EditPastNotes()
+    {
+        if (AskPastDay("ふり返りを書く日") is { } day) EditNotes(day);
+    }
+
+    private void PastReport()
+    {
+        if (AskPastDay("日報を書き出す日") is { } day) Report(day);
+    }
+
+    /// <summary>
+    /// ふり返りを書かせてから、その日の日報を書き出してクリップボードにコピーする。
+    /// 今日なら明日の予定を今日の列に残っているタスクにする。過去の日は、その日に決めた明日の予定をそのまま使う
+    /// （今の列はその日の続きとは限らないので変えない）。
+    /// </summary>
+    private void Report(DateOnly day)
+    {
+        // 古い日はアーカイブを読み足す。読めなければ、書かせる前に知らせてやめる（足りない内容で出さないように）
+        TaskService view;
+        try
+        {
+            view = TaskArchive.ViewFrom(_service, _store, day);
+        }
+        catch (Exception ex) when (ex is DataLoadException or IOException or UnauthorizedAccessException)
+        {
+            ShowStatus($"アーカイブを読めないので日報を出せません: {ex.Message}");
+            return;
+        }
+
         if (AskNotes(day, "日報を書き出す") is not { } notes) return;
+        var isToday = day == _service.Today;
         var previousTomorrow = _service.GetDay(day)?.TomorrowTaskIds?.ToList();
+        // 日ごとの記録は view と同じものを指すので、ここで書けば日報に載る
         _service.SetNotes(day, notes);
         // 明日の予定 = 今日の列に残っているタスク
-        _service.SetTomorrow(day, _service.OpenIn(PlanSlot.Today).Select(t => t.Id));
-        var markdown = ReportGenerator.Generate(_service, day);
+        if (isToday) _service.SetTomorrow(day, _service.OpenIn(PlanSlot.Today).Select(t => t.Id));
+        var markdown = ReportGenerator.Generate(view, day);
 
         string? path = null;
         try
@@ -335,7 +379,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowStatus($"日報を保存できませんでした: {ex.Message}");
+            ShowStatus($"{DayLabel(day)}日報を保存できませんでした: {ex.Message}");
         }
 
         var copied = false;
@@ -349,10 +393,10 @@ public partial class MainWindow : Window
         }
 
         if (path is not null)
-            ShowStatus($"日報を書き出しました{(copied ? "（コピー済み）" : "")}: {path}");
+            ShowStatus($"{DayLabel(day)}日報を書き出しました{(copied ? "（コピー済み）" : "")}: {path}");
         else if (copied)
-            ShowStatus("日報をクリップボードにコピーしました（ファイルには保存できませんでした）");
-        else
+            ShowStatus($"{DayLabel(day)}日報をクリップボードにコピーしました（ファイルには保存できませんでした）");
+        else if (isToday)
         {
             // ファイルにもクリップボードにも出せなかったなら日報は出ていないので、選んだ予定は元に戻す。
             // 書いたふり返りは捨てない（もう一度 R を押せば、そのまま出せる）
@@ -627,6 +671,8 @@ public partial class MainWindow : Window
         e.Handled = HandleKey(key);
     }
 
+    private static bool Shifted => (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+
     private bool HandleKey(Key key)
     {
         var task = Selected();
@@ -657,8 +703,10 @@ public partial class MainWindow : Window
             case Key.A: OpenCapture(CaptureMode.Add); break;
             case Key.F: ShowFocus(); break;
             case Key.G: CycleGoal(); break;
-            case Key.R: Report(); break;
-            case Key.N: EditNotes(); break;
+            case Key.R when Shifted: PastReport(); break;
+            case Key.R: Report(_service.Today); break;
+            case Key.N when Shifted: EditPastNotes(); break;
+            case Key.N: EditNotes(_service.Today); break;
             case Key.W: PeriodReport(); break;
             case Key.I: PickCalendarFile(); break;
             case Key.Escape when _filterGoal is not null: SetFilter(null); break;
@@ -897,7 +945,7 @@ public partial class MainWindow : Window
 
     private void OnAdd(object sender, RoutedEventArgs e) => OpenCapture(CaptureMode.Add);
 
-    private void OnReport(object sender, RoutedEventArgs e) => Report();
+    private void OnReport(object sender, RoutedEventArgs e) => Report(_service.Today);
 
     private void OnPeriodReport(object sender, RoutedEventArgs e) => PeriodReport();
 
