@@ -23,7 +23,7 @@
                     <ItemsControl x:Name="SuggestList" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type local:SuggestVm}">
-                                <Border x:Name="Item" Padding="10,6" Background="Transparent" Cursor="Hand"
+                                <Border x:Name="Item" Padding="10,6" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Cursor="Hand"
                                         MouseLeftButtonDown="OnSuggestClick">
                                     <DockPanel>
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource Muted}" Margin="16,0,0,0"
@@ -36,6 +36,7 @@
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                         <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />
+                                        <Setter TargetName="Item" Property="BorderBrush" Value="{StaticResource Ink}" />
                                     </DataTrigger>
                                     <Trigger SourceName="Item" Property="IsMouseOver" Value="True">
                                         <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />

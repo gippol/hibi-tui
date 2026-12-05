@@ -219,6 +219,8 @@
                                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                     <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Ink}" />
                                                     <Setter TargetName="Card" Property="Background" Value="{StaticResource Hover}" />
+                                                    <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                                                    <Setter TargetName="Card" Property="Padding" Value="13,9" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsAll}" Value="True">
                                                     <Setter TargetName="Card" Property="Width" Value="110" />
@@ -318,7 +320,7 @@
                     <ItemsControl x:Name="PickerList" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type local:PickerItemVm}">
-                                <Border x:Name="Item" Padding="12,8" Background="Transparent" Cursor="Hand"
+                                <Border x:Name="Item" Padding="12,8" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Cursor="Hand"
                                         MouseLeftButtonDown="OnPickerItemClick">
                                     <DockPanel>
                                         <TextBlock x:Name="Detail" DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource Muted}"
@@ -331,6 +333,7 @@
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                         <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />
+                                        <Setter TargetName="Item" Property="BorderBrush" Value="{StaticResource Ink}" />
                                     </DataTrigger>
                                     <Trigger SourceName="Item" Property="IsMouseOver" Value="True">
                                         <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />

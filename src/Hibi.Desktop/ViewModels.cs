@@ -24,9 +24,10 @@ internal static class GoalPalette
 {
     private static readonly Color[] Colors =
     [
-        // 藍・朱・緑青・江戸紫・黄土・焦茶（生成りの紙に載る濃い色）
-        Color.FromRgb(0x2B, 0x4C, 0x7E), Color.FromRgb(0xA8, 0x32, 0x1E), Color.FromRgb(0x2F, 0x6B, 0x55),
-        Color.FromRgb(0x6B, 0x3F, 0x7A), Color.FromRgb(0x7E, 0x5A, 0x12), Color.FromRgb(0x6E, 0x45, 0x2C),
+        // 藍・緑青・江戸紫・焦茶・納戸・藍鼠（生成りの紙に載る濃い色）。
+        // 朱（計測中・完了）と黄土（見積もり超過）は合図の色なので、まとまりには使わない
+        Color.FromRgb(0x2B, 0x4C, 0x7E), Color.FromRgb(0x2F, 0x6B, 0x55), Color.FromRgb(0x6B, 0x3F, 0x7A),
+        Color.FromRgb(0x6E, 0x45, 0x2C), Color.FromRgb(0x24, 0x60, 0x6F), Color.FromRgb(0x4E, 0x5A, 0x66),
     ];
 
     public static Color Of(TaskService service, Guid goalId)

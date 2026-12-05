@@ -3,7 +3,7 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
     <!-- 色: 大正の新聞。生成りの紙に墨1色、差し色は朱。見積もり超過だけ黄土。角は丸めず、影も付けない -->
-    <!-- 文字の色は、紙の地（#EFE8D8）に小さな字で載せても 4.5:1 以上の明暗差がある濃さにしている -->
+    <!-- 文字の色は、紙の地（#EFE8D8）やホバーの地（#E2D8C1）に小さな字で載せても 4.5:1 以上の明暗差がある濃さにしている -->
     <SolidColorBrush x:Key="Bg" Color="#EFE8D8" />
     <SolidColorBrush x:Key="Bar" Color="#EFE8D8" />
     <SolidColorBrush x:Key="Surface" Color="#F4EFE3" />
@@ -14,7 +14,7 @@
     <SolidColorBrush x:Key="Ink" Color="#1E1A16" />
     <SolidColorBrush x:Key="Text" Color="#1E1A16" />
     <SolidColorBrush x:Key="Muted" Color="#5C5449" />
-    <SolidColorBrush x:Key="Faint" Color="#6E6557" />
+    <SolidColorBrush x:Key="Faint" Color="#645B4E" />
     <SolidColorBrush x:Key="Accent" Color="#A8321E" />
     <SolidColorBrush x:Key="Warn" Color="#8A5700" />
     <SolidColorBrush x:Key="WarnBg" Color="#EFE3C6" />
@@ -23,9 +23,10 @@
     <SolidColorBrush x:Key="OnAccent" Color="#F4EFE3" />
     <SolidColorBrush x:Key="Backdrop" Color="#801E1A16" />
 
-    <FontFamily x:Key="UiFont">BIZ UDPMincho, Yu Mincho, MS PMincho</FontFamily>
+    <!-- 明朝が入っていない Windows でも日本語が崩れないよう、どの Windows にもある字体を最後に置く -->
+    <FontFamily x:Key="UiFont">BIZ UDPMincho, Yu Mincho, MS PMincho, Yu Gothic UI, Meiryo UI</FontFamily>
     <!-- 数字と記号は活字風の Courier New（明朝の ~ は ‾ に見えるため）。かなと漢字は BIZ UD明朝 -->
-    <FontFamily x:Key="MonoFont">Courier New, BIZ UDMincho, MS Mincho</FontFamily>
+    <FontFamily x:Key="MonoFont">Courier New, BIZ UDMincho, MS Mincho, Yu Gothic UI</FontFamily>
 
     <BooleanToVisibilityConverter x:Key="Visible" />
     <sys:Boolean x:Key="True">True</sys:Boolean>
@@ -112,14 +113,15 @@
                                 BorderThickness="1" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
-                        <Border x:Name="H" Background="{StaticResource Ink}" Opacity="0" IsHitTestVisible="False" />
+                        <!-- 押せる手ごたえ: 文字の色をうすく重ねる（白地のボタンは暗く、墨べたのボタンは明るくなる） -->
+                        <Border x:Name="H" Background="{TemplateBinding Foreground}" Opacity="0" IsHitTestVisible="False" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="H" Property="Opacity" Value="0.08" />
+                            <Setter TargetName="H" Property="Opacity" Value="0.12" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="H" Property="Opacity" Value="0.16" />
+                            <Setter TargetName="H" Property="Opacity" Value="0.22" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="B" Property="Opacity" Value="0.4" />
