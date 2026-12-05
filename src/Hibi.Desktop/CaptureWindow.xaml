@@ -99,6 +99,53 @@
             </ItemsControl>
         </Border>
 
+        <!-- 書き直すときだけ: 期限・優先度・メモ（一行記法では書かないもの） -->
+        <Grid x:Name="Details" Margin="0,16,0,0" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="期限" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0" />
+            <DockPanel Grid.Column="1">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <TextBlock Text="優先度" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <Border Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="3">
+                        <ItemsControl x:Name="PriorityOptions" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:PriorityOptionVm}">
+                                    <Button Style="{StaticResource TabBtn}" Content="{Binding Label}" Tag="{Binding IsSelected}" Click="OnPriority" Height="28"
+                                            ToolTip="{Binding Shortcut}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+                <TextBox x:Name="DueInput" Style="{StaticResource Input}" Width="150" TextChanged="OnDueChanged" />
+                <TextBlock x:Name="DueInfo" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <TextBlock Grid.Row="1" Grid.Column="1" FontSize="12" Foreground="{StaticResource Faint}" Margin="2,4,0,12">
+                <Run Text="12/8  2026-12-08  明日" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> など。空なら期限なし。優先度は <Run Text="Ctrl+1〜3" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> でも
+            </TextBlock>
+            <TextBlock Grid.Row="2" Text="メモ" FontSize="13" FontWeight="Bold" VerticalAlignment="Top" Margin="0,9,14,0" />
+            <TextBox x:Name="MemoInput" Grid.Row="2" Grid.Column="1" Style="{StaticResource Input}" AcceptsReturn="True" TextWrapping="Wrap"
+                     MinHeight="120" MaxHeight="320" VerticalScrollBarVisibility="Auto" />
+            <TextBlock Grid.Row="3" Grid.Column="1" FontSize="12" Foreground="{StaticResource Faint}" TextWrapping="Wrap" Margin="2,4,0,0">
+                <Run Text="# 見出し  - 箇条書き  - [ ] チェック  `コード`  **強調**" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> で色分け。
+                URL や <Run Text="C:\…" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> のパスは、一覧で選んで O（クリックでも）で開ける
+            </TextBlock>
+        </Grid>
+
         <TextBlock x:Name="Error" Foreground="{StaticResource Warn}" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
 
         <DockPanel Margin="0,16,0,0">

@@ -23,11 +23,14 @@ public partial class MainWindow : Window
     private readonly TaskService _service;
     private readonly TaskStore _store;
     private readonly AppConfig _config;
+    private readonly string _configPath;
+    private string _savedDataDirectory; // 設定ファイルに書いたデータのフォルダ（変えても次の起動まで今のフォルダを使う）
     private readonly DispatcherTimer _ticker;
     private readonly DispatcherTimer _statusTimer;
     private List<TaskRowVm> _rows = [];
     private Guid? _selectedId;
     private Guid? _filterGoal;
+    private string _filterText = ""; // 文字での絞り込み（TaskFilter）
     private DateOnly _day;
     private FocusWindow? _focus;
     private CaptureWindow? _capture;
@@ -36,11 +39,13 @@ public partial class MainWindow : Window
     private bool _quitting;
     private bool _saveFailed; // 最後の保存（OnChanged）が失敗したか
 
-    internal MainWindow(TaskService service, TaskStore store, AppConfig config)
+    internal MainWindow(TaskService service, TaskStore store, AppConfig config, string configPath)
     {
         _service = service;
         _store = store;
         _config = config;
+        _configPath = configPath;
+        _savedDataDirectory = config.DataDirectory;
         _day = service.Today;
         InitializeComponent();
 
@@ -68,6 +73,7 @@ public partial class MainWindow : Window
         Activated += (_, _) =>
         {
             if (Picker.Visibility == Visibility.Visible) PickerInput.Focus();
+            else if (FocusManager.GetFocusedElement(this) == FilterInput) FilterInput.Focus();
             else Keyboard.Focus(this);
         };
     }
@@ -90,13 +96,14 @@ public partial class MainWindow : Window
 
         Columns.ItemsSource = columns;
         Goals.ItemsSource = BuildGoals();
+        UpdateFilterInfo(columns.Sum(c => c.Count));
         UpdateRunBar();
         _focus?.Refresh();
     }
 
     private ColumnVm BuildColumn(PlanSlot slot)
     {
-        var open = _service.OpenIn(slot, _filterGoal);
+        var open = OpenVisible(slot);
         var sum = TaskService.EstimateTotal(open);
         var cap = (int)Math.Round(_config.DailyCapacityHours * 60);
         var over = sum > cap;
@@ -105,7 +112,8 @@ public partial class MainWindow : Window
             Slot = slot,
             Label = LabelOf(slot),
             Tasks = open.Select(t => TaskRowVm.Create(_service, t)).ToList(),
-            Done = _service.CompletedTodayIn(slot, _filterGoal).Select(t => TaskRowVm.Create(_service, t)).ToList(),
+            Done = _service.CompletedTodayIn(slot, _filterGoal).Where(Matches).Select(t => TaskRowVm.Create(_service, t)).ToList(),
+            EmptyText = _filterText.Length > 0 ? "当てはまるタスクはありません" : "ここにタスクはありません",
             SumText = Estimate.Format(sum),
             CapacityRatio = cap == 0 ? 1 : Math.Min(1.0, (double)sum / cap),
             CapacityLabel = $"使える時間 {Estimate.Format(cap)} のうち",
@@ -193,7 +201,13 @@ public partial class MainWindow : Window
 
     /// <summary>列ごとの、今見えている未完了タスクの id。</summary>
     private List<List<Guid>> Grid() =>
-        Slots.Select(s => _service.OpenIn(s, _filterGoal).Select(t => t.Id).ToList()).ToList();
+        Slots.Select(s => OpenVisible(s).Select(t => t.Id).ToList()).ToList();
+
+    /// <summary>その列の、今見えている（まとまりと文字の絞り込みに当たる）未完了タスク（並び順）。</summary>
+    private List<TaskItem> OpenVisible(PlanSlot slot) => _service.OpenIn(slot, _filterGoal).Where(Matches).ToList();
+
+    /// <summary>文字の絞り込みに当たるか（タイトル・プロジェクト・まとまりの名前。メモの中身は探さない）。</summary>
+    private bool Matches(TaskItem task) => TaskFilter.Matches(task, _filterText, _service.FindGoal(task.GoalId)?.Name);
 
     private TaskItem? Selected() => _selectedId is { } id ? _service.Find(id) : null;
 
@@ -253,6 +267,153 @@ public partial class MainWindow : Window
         _filterGoal = goalId;
         Refresh();
     }
+
+    // ---------- 文字で絞り込む（/） ----------
+
+    private void FocusFilter()
+    {
+        FilterInput.Focus();
+        FilterInput.SelectAll();
+    }
+
+    private void OnFilterTextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        _filterText = FilterInput.Text.Trim();
+        Refresh();
+    }
+
+    // 離れるときの LostKeyboardFocus ではまだ IsKeyboardFocusWithin が true なので、移る先で見る
+    private void OnFilterFocusChanged(object sender, KeyboardFocusChangedEventArgs e) =>
+        UpdateFilterInfo(Grid().Sum(c => c.Count), e.NewFocus == FilterInput);
+
+    private void UpdateFilterInfo(int count) => UpdateFilterInfo(count, FilterInput.IsKeyboardFocusWithin);
+
+    private void UpdateFilterInfo(int count, bool editing)
+    {
+        FilterPlaceholder.Visibility = FilterInput.Text.Length == 0 && !editing ? Visibility.Visible : Visibility.Collapsed;
+        FilterKey.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
+        FilterInfo.Text = editing ? (_filterText.Length > 0 ? $"{count} 件・" : "") + "Enter で一覧へ・Esc で解除"
+            : _filterText.Length > 0 ? $"{count} 件・Esc で解除"
+            : "";
+    }
+
+    /// <summary>絞り込みの欄にいるときのキー。文字は欄に任せる（日本語入力の変換中のキーも）。</summary>
+    private void OnFilterKey(KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Escape:
+                FilterInput.Text = "";
+                FocusList();
+                break;
+            case Key.Enter or Key.Down or Key.Tab:
+                FocusList();
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// 一覧（ウィンドウ）でキーを受ける。ウィンドウは最後にフォーカスのあった欄（論理フォーカス）へ
+    /// フォーカスを渡し直すので、先にそれを消しておく（でないと絞り込みの欄に戻ってしまう）。
+    /// </summary>
+    private void FocusList()
+    {
+        FocusManager.SetFocusedElement(this, null);
+        Keyboard.Focus(this);
+    }
+
+    // ---------- 列の中で並べ替える（Shift+↑↓） ----------
+
+    /// <summary>同じ列の、今見えているタスクの中で1つ上（-1）か下（+1）へ動かす。</summary>
+    private void MoveWithin(TaskItem task, int delta)
+    {
+        if (task.IsCompleted) return;
+        _selectedId = task.Id;
+        Try(() => _service.MoveOpen(task.Id, delta, t => t.Slot == task.Slot && (_filterGoal is null || t.GoalId == _filterGoal) && Matches(t)));
+    }
+
+    // ---------- メモのリンク（O） ----------
+
+    /// <summary>メモのリンクを開く。1つならすぐ確認へ、いくつもあれば選ばせる。</summary>
+    internal void OpenLinks(TaskItem task)
+    {
+        var links = MemoLinks.Extract(task.Memo);
+        if (links.Count == 0)
+        {
+            ShowStatus("メモに開けるリンク（URL・ファイル・フォルダ）はありません");
+            return;
+        }
+        if (links.Count == 1)
+        {
+            LinkOpener.Open(DialogOwner(), links[0]);
+            return;
+        }
+        if (!IsVisible)
+        {
+            // 選ぶ窓は見渡す画面にしかないので、小窓ではメモのリンクをクリックしてもらう
+            ShowStatus($"リンクが {links.Count} 個あります。メモの中のリンクをクリックしてください");
+            return;
+        }
+        OpenPicker(PickKind.Link, task);
+    }
+
+    // ---------- 設定（C） ----------
+
+    private void EditSettings()
+    {
+        var shown = _config.Clone();
+        shown.DataDirectory = _savedDataDirectory;
+        new SettingsWindow(shown, _configPath, (edited, owner) => ApplySettings(shown, edited, owner)) { Owner = DialogOwner() }.ShowDialog();
+    }
+
+    /// <summary>確かめた設定を保存して、すぐ効くものは効かせる。保存しなかったら false（窓を閉じない）。</summary>
+    private bool ApplySettings(AppConfig shown, AppConfig edited, Window owner)
+    {
+        var dataChanged = !SamePath(edited.DataDirectoryPath, shown.DataDirectoryPath);
+        if (dataChanged && !ConfirmDataDirectory(edited.DataDirectoryPath, owner)) return false;
+        try
+        {
+            edited.Save(_configPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(owner, $"設定を保存できませんでした: {ex.Message}", "設定", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+
+        // データのフォルダは次の起動から。ほかはすぐに効く
+        _savedDataDirectory = edited.DataDirectory;
+        _config.ReportDirectory = edited.ReportDirectory;
+        _config.DayBoundary = edited.DayBoundary;
+        _config.ForgottenTimerWarningHours = edited.ForgottenTimerWarningHours;
+        _config.ArchiveAfterDays = edited.ArchiveAfterDays;
+        _config.DailyCapacityHours = edited.DailyCapacityHours;
+        if (edited.DayBoundaryTime != _service.Calendar.Boundary)
+        {
+            _service.Calendar = new BusinessDayCalendar(edited.DayBoundaryTime);
+            _day = _service.Today;
+        }
+        Refresh();
+        ShowStatus(dataChanged ? "設定を保存しました（データのフォルダは次の起動から）" : "設定を保存しました");
+        return true;
+    }
+
+    private bool ConfirmDataDirectory(string newDirectory, Window owner)
+    {
+        var next = new TaskStore(newDirectory);
+        var what = File.Exists(next.DataPath)
+            ? "そのフォルダの tasks.json を使います。"
+            : "そのフォルダにはまだデータがないので、空の状態から始まります。\n" +
+              $"今のデータを使い続けるなら、終了してから\n  {_store.DataPath}\nをそのフォルダにコピーしてください。";
+        return MessageBox.Show(owner, $"次の起動から\n  {newDirectory}\nを使います。今のデータは移しません。\n{what}", "データのフォルダを変える",
+            MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+    }
+
+    private static bool SamePath(string a, string b) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.OrdinalIgnoreCase);
 
     // ---------- 操作 ----------
 
@@ -663,7 +824,7 @@ public partial class MainWindow : Window
         _service.Changed -= OnChanged;
         if (_hotKey && _source is not null) NativeMethods.UnregisterHotKey(_source.Handle, HotKeyId);
         _source?.RemoveHook(WndProc);
-        _capture?.Close();
+        _capture?.CloseWithoutAsking(); // 確かめて残すと、保存されない窓だけが残る
         _focus?.Close();
         base.OnClosed(e);
     }
@@ -700,6 +861,11 @@ public partial class MainWindow : Window
             OnPickerKey(e);
             return;
         }
+        if (FilterInput.IsKeyboardFocusWithin)
+        {
+            OnFilterKey(e);
+            return;
+        }
         var key = KeyRead.Of(e);
         if (Help.Visibility == Visibility.Visible)
         {
@@ -732,6 +898,11 @@ public partial class MainWindow : Window
             if (task is not null) Try(() => _service.BumpEstimate(task.Id, KeyRead.IsPlus(key) ? 1 : -1));
             return true;
         }
+        if (KeyRead.IsFilter(key, Shifted))
+        {
+            FocusFilter();
+            return true;
+        }
         if (KeyRead.IsHelp(key))
         {
             Help.Visibility = Visibility.Visible;
@@ -749,7 +920,11 @@ public partial class MainWindow : Window
             case Key.N: EditNotes(_service.Today); break;
             case Key.W: PeriodReport(); break;
             case Key.I: PickCalendarFile(); break;
+            case Key.C: EditSettings(); break;
+            case Key.Escape when _filterText.Length > 0: FilterInput.Text = ""; break;
             case Key.Escape when _filterGoal is not null: SetFilter(null); break;
+            case Key.Up or Key.K when Shifted && task is not null: MoveWithin(task, -1); break;
+            case Key.Down or Key.J when Shifted && task is not null: MoveWithin(task, 1); break;
             case Key.Up or Key.K: MoveSelection(0, -1); break;
             case Key.Down or Key.J: MoveSelection(0, 1); break;
             case Key.Left or Key.H: MoveSelection(-1, 0); break;
@@ -761,10 +936,11 @@ public partial class MainWindow : Window
             case Key.S when task is not null: OpenCapture(CaptureMode.Split, task); break;
             case Key.M when task is not null: OpenPicker(PickKind.Goal, task); break;
             case Key.P when task is not null: OpenPicker(PickKind.Project, task); break;
+            case Key.O when task is not null: OpenLinks(task); break;
             case Key.E or Key.Enter when task is not null: OpenCapture(CaptureMode.Edit, task); break;
             case Key.X when Shifted: ArchiveOld(); break;
             case Key.Delete or Key.X when task is not null: Delete(task); break;
-            case Key.Space or Key.T or Key.D or Key.S or Key.M or Key.P or Key.E or Key.Enter or Key.Delete or Key.X: break;
+            case Key.Space or Key.T or Key.D or Key.S or Key.M or Key.P or Key.O or Key.E or Key.Enter or Key.Delete or Key.X: break;
             default: return false;
         }
         return true;
@@ -776,6 +952,8 @@ public partial class MainWindow : Window
     {
         Goal,
         Project,
+        /// <summary>メモのリンクを選んで開く。</summary>
+        Link,
     }
 
     private PickKind _pickKind;
@@ -788,11 +966,19 @@ public partial class MainWindow : Window
         if (task.IsCompleted) return;
         _pickKind = kind;
         _pickTask = task;
-        PickerTitle.Text = kind == PickKind.Goal ? "まとまりを付け替える" : "プロジェクトを付け替える";
+        PickerTitle.Text = kind switch
+        {
+            PickKind.Goal => "まとまりを付け替える",
+            PickKind.Project => "プロジェクトを付け替える",
+            _ => "メモのリンクを開く",
+        };
         PickerTask.Text = task.Title;
-        PickerHint.Text = kind == PickKind.Goal
-            ? "打って絞り込み。ない名前なら新しく作る"
-            : "打って絞り込み。「プロジェクト/作業分類」とも書ける。ない名前なら新しく作る";
+        PickerHint.Text = kind switch
+        {
+            PickKind.Goal => "打って絞り込み。ない名前なら新しく作る",
+            PickKind.Project => "打って絞り込み。「プロジェクト/作業分類」とも書ける。ない名前なら新しく作る",
+            _ => "打って絞り込み。開く前に行き先を確かめます",
+        };
         PickerInput.Text = "";
         Picker.Visibility = Visibility.Visible;
         UpdatePicker();
@@ -810,6 +996,19 @@ public partial class MainWindow : Window
     {
         if (_pickTask is not { } task) return;
         var typed = PickerInput.Text.Trim();
+        if (_pickKind == PickKind.Link)
+        {
+            ShowPickItems(MemoLinks.Extract(task.Memo)
+                .Where(l => l.Text.Contains(typed, StringComparison.OrdinalIgnoreCase))
+                .Select(l => new PickerItemVm
+                {
+                    Value = l.Target,
+                    Label = l.Text,
+                    Detail = l.Kind == MemoLinks.Kind.Url ? MemoLinks.HostOf(l.Target) : "ファイル・フォルダ",
+                })
+                .ToList());
+            return;
+        }
         var goal = _pickKind == PickKind.Goal;
         var names = goal ? _service.GoalNamesForSuggest() : _service.ProjectLabelsForSuggest();
         var current = goal ? _service.FindGoal(task.GoalId)?.Name : task.ProjectLabel;
@@ -828,7 +1027,11 @@ public partial class MainWindow : Window
         }
         if (typed.Length == 0 && current is not null)
             items.Add(new PickerItemVm { Value = null, Label = goal ? "まとまりから外す" : "プロジェクトを外す" });
+        ShowPickItems(items);
+    }
 
+    private void ShowPickItems(List<PickerItemVm> items)
+    {
         _pickItems = items;
         _pickIndex = 0;
         if (items.Count > 0) items[0].IsSelected = true;
@@ -865,6 +1068,11 @@ public partial class MainWindow : Window
         var kind = _pickKind;
         ClosePicker();
         _selectedId = task.Id;
+        if (kind == PickKind.Link)
+        {
+            if (MemoLinks.Extract(task.Memo).FirstOrDefault(l => l.Target == item.Value) is { } link) LinkOpener.Open(this, link);
+            return;
+        }
         Try(() =>
         {
             if (kind == PickKind.Goal) _service.SetGoal(task.Id, item.Value);
@@ -948,7 +1156,7 @@ public partial class MainWindow : Window
             if (edit.IsCompleted) EditWorkLogs(edit);
             else OpenCapture(CaptureMode.Edit, edit);
         }
-        Keyboard.Focus(this);
+        FocusList();
     }
 
     private void OnToggleDone(object sender, RoutedEventArgs e)
@@ -995,6 +1203,8 @@ public partial class MainWindow : Window
     private void OnStopAt(object sender, RoutedEventArgs e) => AskStopAt(forgotten: false);
 
     private void OnShowFocus(object sender, RoutedEventArgs e) => ShowFocus();
+
+    private void OnSettings(object sender, RoutedEventArgs e) => EditSettings();
 
     private void OnHelp(object sender, RoutedEventArgs e) =>
         Help.Visibility = Help.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;

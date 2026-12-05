@@ -27,6 +27,15 @@ public partial class CaptureWindow : Window
     private int _suggestIndex;
     private bool _suggestDismissed;
 
+    // 書き直すときの期限・優先度・メモ
+    private static readonly TaskPriority[] Priorities = [TaskPriority.High, TaskPriority.Normal, TaskPriority.Low];
+    private TaskPriority _priority;
+    private DateOnly? _due;
+    private bool _dueOk = true;
+    private string _initialLine = "";
+    private string _initialDue = "";
+    private bool _committed;
+
     /// <summary>確定したとき。足した（分けた）タスク、書き直したならそのタスク。</summary>
     public event Action<IReadOnlyList<TaskItem>>? Committed;
 
@@ -51,9 +60,20 @@ public partial class CaptureWindow : Window
                 Title = Heading.Text = "書き直す";
                 Sub.Text = "タイトルは置き換え、記法で書いたものだけ変わります";
                 Hint.Text = "1行で書いてください";
-                Input.Text = CaptureLine.Format(target!, service.FindGoal(target!.GoalId)?.Name);
+                Hint.Text = "1行で書いてください。期限・優先度・メモは下の欄で";
+                Input.Text = _initialLine = CaptureLine.Format(target!, service.FindGoal(target!.GoalId)?.Name);
                 Input.AcceptsReturn = false;
+                Input.MinHeight = 0; // 1行なので、下の欄に場所を譲る
                 SlotRow.Visibility = Visibility.Collapsed;
+                Details.Visibility = Visibility.Visible;
+                _priority = target.Priority;
+                UpdatePriorityButtons();
+                DueInput.Text = _initialDue = target.Due is { } due ? DueText.ToInput(due, service.Today) : "";
+                UpdateDue();
+                MemoInput.Text = target.Memo ?? "";
+                InputMethod.SetPreferredImeState(MemoInput, InputMethodState.On);
+                InputMethod.SetPreferredImeState(DueInput, InputMethodState.Off); // 12/8 のように数字で書くことが多い
+                Closing += OnClosingEdit;
                 break;
             default:
                 Sub.Text = "どのアプリからでも Ctrl+Alt+Space で呼び出せます";
@@ -148,7 +168,7 @@ public partial class CaptureWindow : Window
         }).ToList();
         PreviewBox.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        Ok.IsEnabled = lines.Count > 0 && lines.All(l => l.IsValid) && (_mode != CaptureMode.Edit || lines.Count == 1);
+        Ok.IsEnabled = lines.Count > 0 && lines.All(l => l.IsValid) && (_mode != CaptureMode.Edit || (lines.Count == 1 && _dueOk));
         Ok.Content = _mode switch
         {
             CaptureMode.Split => lines.Count > 0 ? $"{lines.Count} 件に分ける" : "分ける",
@@ -170,6 +190,7 @@ public partial class CaptureWindow : Window
                 CaptureMode.Edit => Edit(lines[0]),
                 _ => _service.CaptureAll(lines, _slot),
             };
+            _committed = true;
             Committed?.Invoke(result);
             Close();
         }
@@ -182,8 +203,76 @@ public partial class CaptureWindow : Window
 
     private TaskItem[] Edit(CaptureLine.Result line)
     {
-        _service.Update(_target!.Id, line);
+        _service.Update(_target!.Id, line, new TaskDetails(Memo(), _due, _priority));
         return [_target];
+    }
+
+    // ---------- 期限・優先度・メモ（書き直すとき） ----------
+
+    /// <summary>メモの欄の中身（改行は \n にそろえる）。</summary>
+    private string Memo() => MemoInput.Text.Replace("\r\n", "\n", StringComparison.Ordinal);
+
+    private void OnDueChanged(object sender, TextChangedEventArgs e) => UpdateDue();
+
+    /// <summary>期限の欄を読んで、読み取った日（または読めない理由）を横に出す。</summary>
+    private void UpdateDue()
+    {
+        var today = _service.Today;
+        _dueOk = DueText.TryParse(DueInput.Text, today, out _due);
+        DueInfo.Foreground = (System.Windows.Media.Brush)FindResource(_dueOk ? "Muted" : "Warn");
+        DueInfo.Text = !_dueOk ? "読めません"
+            : _due is not { } d ? "期限なし"
+            : $"{d.Month}月{d.Day}日（{"日月火水木金土"[(int)d.DayOfWeek]}）・" + (d.DayNumber - today.DayNumber) switch
+            {
+                0 => "今日",
+                1 => "明日",
+                > 1 and var n => $"あと {n} 日",
+                var n => $"{-n} 日過ぎています",
+            };
+        UpdatePreview();
+    }
+
+    private void SetPriority(TaskPriority priority)
+    {
+        _priority = priority;
+        UpdatePriorityButtons();
+    }
+
+    private void UpdatePriorityButtons() =>
+        PriorityOptions.ItemsSource = Priorities
+            .Select((p, i) => new PriorityOptionVm(p, PriorityLabel(p), p == _priority, $"Ctrl+{i + 1}"))
+            .ToList();
+
+    private static string PriorityLabel(TaskPriority p) => p switch
+    {
+        TaskPriority.High => "高",
+        TaskPriority.Low => "低",
+        _ => "普通",
+    };
+
+    private void OnPriority(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is PriorityOptionVm o) SetPriority(o.Priority);
+    }
+
+    private bool IsEdited =>
+        Input.Text != _initialLine || DueInput.Text != _initialDue || _priority != _target!.Priority
+        || Memo() != (_target.Memo ?? "");
+
+    /// <summary>アプリを終えるとき。書き変えていても聞かずに閉じる。</summary>
+    internal void CloseWithoutAsking()
+    {
+        Closing -= OnClosingEdit;
+        Close();
+    }
+
+    /// <summary>確定せずに閉じるとき（Esc・キャンセル・×）、書き変えていたら捨ててよいか聞く。</summary>
+    private void OnClosingEdit(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_committed || !IsEdited) return;
+        var answer = MessageBox.Show(this, "書き直した内容を保存せずに閉じますか？", "書き直す",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        e.Cancel = answer != MessageBoxResult.Yes;
     }
 
     private void SetSlot(PlanSlot slot)
@@ -342,14 +431,20 @@ public partial class CaptureWindow : Window
             Close();
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && (ctrl || _mode == CaptureMode.Edit))
+        else if (e.Key == Key.Enter && (ctrl || (_mode == CaptureMode.Edit && !MemoInput.IsKeyboardFocusWithin)))
         {
+            // 書き直すときは、メモの欄の Enter は改行
             Commit();
+            e.Handled = true;
+        }
+        else if (ctrl && _mode == CaptureMode.Edit && KeyRead.Digit(key) is var p && p >= 1 && p <= Priorities.Length)
+        {
+            SetPriority(Priorities[p - 1]);
             e.Handled = true;
         }
         else if (ctrl && KeyRead.Digit(key) is var d && d >= 1 && d <= PlanSlots.All.Count && _mode != CaptureMode.Edit)
         {
-            SetSlot(MainWindow.Slots[KeyRead.Digit(key) - 1]);
+            SetSlot(MainWindow.Slots[d - 1]);
             e.Handled = true;
         }
     }

@@ -1,0 +1,103 @@
+<Window x:Class="Hibi.Desktop.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="設定" Width="720" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Style="{StaticResource PaperWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterOwner"
+        PreviewKeyDown="OnPreviewKeyDown">
+    <Window.Resources>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,16,0" />
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,4,0,14" />
+        </Style>
+        <Style x:Key="Unit" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+    </Window.Resources>
+    <StackPanel Margin="22,18,22,20">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <TextBlock Text="設定" FontSize="17" FontWeight="Bold" />
+            <TextBlock x:Name="PathText" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="10,0,0,2" />
+        </StackPanel>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Text="使える時間" Style="{StaticResource Label}" />
+            <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal">
+                <TextBox x:Name="Capacity" Style="{StaticResource Input}" Width="90" />
+                <TextBlock Text="時間" Style="{StaticResource Unit}" />
+            </StackPanel>
+            <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Note}"
+                       Text="1日にタスクに使える時間の目安。「今日」の列の見積もりの合計と比べる（4.5 のような小数も可。24 まで）" />
+
+            <TextBlock Grid.Row="2" Text="日の切り替わり" Style="{StaticResource Label}" />
+            <TextBox x:Name="Boundary" Grid.Row="2" Grid.Column="1" Style="{StaticResource Input}" Width="90" HorizontalAlignment="Left" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Note}"
+                       Text="HH:mm（例: 04:00）。この時刻より前は前の業務日に数える" />
+
+            <TextBlock Grid.Row="4" Text="止め忘れの確認" Style="{StaticResource Label}" />
+            <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal">
+                <TextBox x:Name="Forgotten" Style="{StaticResource Input}" Width="90" />
+                <TextBlock Text="時間" Style="{StaticResource Unit}" />
+            </StackPanel>
+            <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Note}"
+                       Text="起動したとき、タイマーがこれより長く動いていたら止めた時刻を聞く" />
+
+            <TextBlock Grid.Row="6" Text="アーカイブ" Style="{StaticResource Label}" />
+            <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal">
+                <TextBox x:Name="Archive" Style="{StaticResource Input}" Width="90" />
+                <TextBlock Text="日" Style="{StaticResource Unit}" />
+            </StackPanel>
+            <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Note}"
+                       Text="完了してこれだけ触っていないタスクを Shift+X でアーカイブに移す（1 以上）" />
+
+            <TextBlock Grid.Row="8" Text="日報のフォルダ" Style="{StaticResource Label}" />
+            <TextBox x:Name="Reports" Grid.Row="8" Grid.Column="1" Style="{StaticResource Input}" />
+            <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource Note}"
+                       Text="日報・週報・月報の書き出し先。%USERPROFILE% などの環境変数も使える" />
+
+            <TextBlock Grid.Row="10" Text="データのフォルダ" Style="{StaticResource Label}" />
+            <TextBox x:Name="Data" Grid.Row="10" Grid.Column="1" Style="{StaticResource Input}" />
+            <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource Note}"
+                       Text="tasks.json・バックアップ・アーカイブの場所。次の起動から（今のデータは移さない）" />
+        </Grid>
+
+        <TextBlock x:Name="Error" Foreground="{StaticResource Warn}" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="Collapsed" />
+
+        <DockPanel Margin="0,10,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="Enter / Ctrl+Enter: 保存  Tab: 次の欄  Esc: キャンセル" FontSize="12" Foreground="{StaticResource Faint}"
+                       VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource Btn}" Content="キャンセル" Click="OnCancel" Margin="0,0,8,0" />
+                <Button Style="{StaticResource PrimaryBtn}" Content="保存" Click="OnOk" />
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</Window>
