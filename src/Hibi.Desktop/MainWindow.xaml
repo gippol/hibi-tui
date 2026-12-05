@@ -5,7 +5,7 @@
         Title="hibi" Width="1360" Height="900" MinWidth="960" MinHeight="560"
         Style="{StaticResource PaperWindow}" WindowStartupLocation="CenterScreen"
         InputMethod.IsInputMethodEnabled="False" Focusable="True"
-        PreviewKeyDown="OnPreviewKeyDown">
+        PreviewKeyDown="OnPreviewKeyDown" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
 
     <Window.Resources>
         <!-- 1行 -->

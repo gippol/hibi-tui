@@ -1,0 +1,66 @@
+<Window x:Class="Hibi.Desktop.ImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Hibi.Desktop"
+        Title="カレンダーから取り込む" Width="760" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Style="{StaticResource PaperWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterOwner"
+        PreviewKeyDown="OnPreviewKeyDown">
+    <StackPanel Margin="22,18,22,20">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="カレンダーから取り込む" FontSize="17" FontWeight="Bold" />
+            <TextBlock x:Name="Sub" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="10,0,0,2" />
+        </StackPanel>
+        <TextBlock FontSize="13" Foreground="{StaticResource Muted}" Margin="0,6,0,12" TextWrapping="Wrap"
+                   Text="チェックした予定をタスクにします。今日の予定は「今日」へ、ほかは「今週」へ。予定の長さが見積もりになります" />
+
+        <TextBlock Text="まとめて付ける（右の欄が空の予定に）" FontSize="13" FontWeight="Bold" Margin="0,0,0,4" />
+        <TextBox x:Name="Common" Style="{StaticResource Input}" TextChanged="OnTextChanged" />
+        <TextBlock FontSize="12" Foreground="{StaticResource Faint}" Margin="2,4,0,12"
+                   Text="&gt;まとまり  #プロジェクト/作業分類  ~30m  @今日 / @今週 / @あとで（さっと追加と同じ書き方。名前のスペースは _）" />
+
+        <!-- 横は窓の幅に合わせる（横に広げると、長い文の行が窓からはみ出して欄が切れる） -->
+        <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <ItemsControl x:Name="Rows" Focusable="False" KeyboardNavigation.TabNavigation="Continue">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:ImportRowVm}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding DayHeader}" FontSize="13" FontWeight="Bold" Margin="0,10,0,4"
+                                       Visibility="{Binding ShowDayHeader, Converter={StaticResource Visible}}" />
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="30" />
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="260" />
+                                </Grid.ColumnDefinitions>
+                                <Button Style="{StaticResource CheckBtn}" Tag="{Binding IsChecked}" Click="OnToggle" VerticalAlignment="Center"
+                                        IsEnabled="{Binding CanImport}" ToolTip="取り込む / 取り込まない" />
+                                <TextBlock Grid.Column="1" Text="{Binding Time}" FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding Title}" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"
+                                               MouseLeftButtonDown="OnTitleClick" Cursor="Hand" />
+                                    <TextBlock Text="{Binding Note}" FontSize="12" Foreground="{Binding NoteBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <TextBox Grid.Column="3" Style="{StaticResource Input}" Padding="8,5" FontSize="13" VerticalAlignment="Top"
+                                         Text="{Binding Extra, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanImport}"
+                                         TextChanged="OnTextChanged" />
+                            </Grid>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <TextBlock x:Name="Empty" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,8,0,0" Visibility="Collapsed"
+                   Text="この先1週間に、時刻のある予定はありません（終日の予定・キャンセル・断った予定は出しません）" />
+
+        <TextBlock x:Name="Error" Foreground="{StaticResource Warn}" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
+        <DockPanel Margin="0,18,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="Ctrl+Enter: 取り込む  Esc: 閉じる" FontSize="12" Foreground="{StaticResource Faint}"
+                       VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource Btn}" Content="キャンセル" Click="OnCancel" Margin="0,0,8,0" />
+                <Button x:Name="Ok" Style="{StaticResource PrimaryBtn}" Click="OnOk" />
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</Window>

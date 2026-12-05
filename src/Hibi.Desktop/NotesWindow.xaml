@@ -1,0 +1,33 @@
+<Window x:Class="Hibi.Desktop.NotesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ふり返り" Width="640" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Style="{StaticResource PaperWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterOwner"
+        PreviewKeyDown="OnPreviewKeyDown">
+    <StackPanel Margin="22,18,22,20">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="Heading" FontSize="17" FontWeight="Bold" />
+            <TextBlock x:Name="Sub" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="10,0,0,2" />
+        </StackPanel>
+        <TextBlock Text="空の欄は日報に載りません。Tab で次の欄へ" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,6,0,12" />
+
+        <TextBlock Text="課題・困ったこと（Problem）" FontSize="13" FontWeight="Bold" Margin="0,0,0,4" />
+        <TextBox x:Name="Problem" Style="{StaticResource Input}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="160"
+                 VerticalScrollBarVisibility="Auto" />
+        <TextBlock Text="学び・改善（Try）" FontSize="13" FontWeight="Bold" Margin="0,12,0,4" />
+        <TextBox x:Name="Try" Style="{StaticResource Input}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="160"
+                 VerticalScrollBarVisibility="Auto" />
+        <TextBlock Text="所感" FontSize="13" FontWeight="Bold" Margin="0,12,0,4" />
+        <TextBox x:Name="Note" Style="{StaticResource Input}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="220"
+                 VerticalScrollBarVisibility="Auto" />
+
+        <DockPanel Margin="0,18,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="Ctrl+Enter: 決める  Esc: キャンセル" FontSize="12" Foreground="{StaticResource Faint}"
+                       VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource Btn}" Content="キャンセル" Click="OnCancel" Margin="0,0,8,0" />
+                <Button x:Name="Ok" Style="{StaticResource PrimaryBtn}" Click="OnOk" />
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</Window>

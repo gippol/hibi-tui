@@ -303,9 +303,27 @@ public partial class MainWindow : Window
         Try(() => _service.Delete(task.Id));
     }
 
+    /// <summary>今日のふり返り（課題・学び・所感）を窓で書かせる。キャンセルなら null。</summary>
+    private DayNotes? AskNotes(DateOnly day, string okLabel)
+    {
+        var window = new NotesWindow("ふり返り", BusinessDayCalendar.Key(day), _service.GetNotes(day), okLabel) { Owner = DialogOwner() };
+        return window.ShowDialog() == true ? window.Result : null;
+    }
+
+    private void EditNotes()
+    {
+        var day = _service.Today;
+        if (AskNotes(day, "保存") is not { } notes) return;
+        _service.SetNotes(day, notes);
+        ShowStatus("ふり返りを保存しました");
+    }
+
     private void Report()
     {
         var day = _service.Today;
+        if (AskNotes(day, "日報を書き出す") is not { } notes) return;
+        var previousTomorrow = _service.GetDay(day)?.TomorrowTaskIds?.ToList();
+        _service.SetNotes(day, notes);
         // 明日の予定 = 今日の列に残っているタスク
         _service.SetTomorrow(day, _service.OpenIn(PlanSlot.Today).Select(t => t.Id));
         var markdown = ReportGenerator.Generate(_service, day);
@@ -334,6 +352,62 @@ public partial class MainWindow : Window
             ShowStatus($"日報を書き出しました{(copied ? "（コピー済み）" : "")}: {path}");
         else if (copied)
             ShowStatus("日報をクリップボードにコピーしました（ファイルには保存できませんでした）");
+        else
+        {
+            // ファイルにもクリップボードにも出せなかったなら日報は出ていないので、選んだ予定は元に戻す。
+            // 書いたふり返りは捨てない（もう一度 R を押せば、そのまま出せる）
+            _service.SetTomorrow(day, previousTomorrow);
+        }
+    }
+
+    // ---------- カレンダーから取り込む（I / .ics・.zip のドロップ） ----------
+
+    /// <summary>何日先までの予定を出すか（今日を含む）。</summary>
+    private const int ImportDays = 7;
+
+    private void PickCalendarFile()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "カレンダーのファイルを選ぶ（Google カレンダーのエクスポートなど）",
+            Filter = "iCalendar（*.ics, *.zip）|*.ics;*.zip|すべてのファイル|*.*",
+        };
+        if (dialog.ShowDialog(DialogOwner()) == true) ImportCalendar(dialog.FileName);
+    }
+
+    private static string? CalendarFileIn(DragEventArgs e) =>
+        e.Data.GetData(DataFormats.FileDrop) is string[] files
+            ? files.FirstOrDefault(f => f.EndsWith(".ics", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            : null;
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = CalendarFileIn(e) is null ? DragDropEffects.None : DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        // ドロップの中で窓を出すと、閉じるまでドラッグ元（エクスプローラー）が固まるので、ドロップを終えてから出す
+        if (CalendarFileIn(e) is { } path) Dispatcher.BeginInvoke(() => ImportCalendar(path));
+    }
+
+    private void ImportCalendar(string path)
+    {
+        var from = _service.Calendar.StartOf(_service.Today, _service.Now.Offset);
+        IReadOnlyList<CalendarEvent> events;
+        try
+        {
+            events = ICalendar.ReadFile(path, from, from.AddDays(ImportDays), TimeZoneInfo.Local);
+        }
+        // ArgumentException: 範囲外の日付などで壊れたファイル
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            ShowStatus($"カレンダーを読めませんでした: {ex.Message}");
+            return;
+        }
+        var window = new ImportWindow(_service, Path.GetFileName(path), events) { Owner = DialogOwner() };
+        if (window.ShowDialog() == true) ShowStatus($"カレンダーから {window.ImportedCount}件を取り込みました");
     }
 
     /// <summary>止め忘れ: 長く動いたままのタイマーがあれば、止めた時刻を聞く。</summary>
@@ -575,6 +649,8 @@ public partial class MainWindow : Window
             case Key.F: ShowFocus(); break;
             case Key.G: CycleGoal(); break;
             case Key.R: Report(); break;
+            case Key.N: EditNotes(); break;
+            case Key.I: PickCalendarFile(); break;
             case Key.Escape when _filterGoal is not null: SetFilter(null); break;
             case Key.Up or Key.K: MoveSelection(0, -1); break;
             case Key.Down or Key.J: MoveSelection(0, 1); break;
