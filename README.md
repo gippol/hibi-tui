@@ -3,6 +3,12 @@
 タスクを管理して、作業時間を記録し、日報・週報・月報を Markdown で出力する TUI アプリ。
 要件は [docs/requirements.md](docs/requirements.md)。
 
+> [!WARNING]
+> **TUI 版（`src/Hibi`）は非推奨（2026-12-06〜）。今後は GUI 版（hibi-desktop）を使う。**
+> TUI 版には新しい機能を足さない。週報・月報と過去の日の書き直しを GUI 版に入れたあとで、TUI 版は消す予定
+> （[docs/TODO.md](docs/TODO.md)）。
+> データは TUI 版と GUI 版で別のフォルダにあり、TUI 版の記録は GUI 版からは見えない。
+
 ## GUI 版（hibi-desktop）
 
 Windows 用の GUI 版もある（WPF）。今日・今週・あとでの列で全体を見渡し、作業中は小窓で今のタスクだけを見る。
@@ -18,7 +24,7 @@ dotnet publish src/Hibi.Desktop -c Release -o publish-desktop
 
 画面・キー・一行記法などの使い方は [docs/desktop.md](docs/desktop.md)。
 
-## ビルドと配置（TUI 版）
+## ビルドと配置（TUI 版・非推奨）
 
 ```powershell
 # exe 1つ（自己完結・単一ファイル）を publish\hibi.exe に作る
