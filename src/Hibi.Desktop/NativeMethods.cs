@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 
 namespace Hibi.Desktop;
 
@@ -22,12 +23,31 @@ internal static partial class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool UnregisterHotKey(IntPtr hwnd, int id);
 
-    /// <summary>タイトルバーを暗い色にする（Windows 11 / 10 20H1 以降。効かなくても何もしない）。</summary>
-    public static void UseDarkTitleBar(Window window)
+    private const int DwmwaWindowCornerPreference = 33, DwmwaBorderColor = 34, DwmwaCaptionColor = 35;
+    private const int DwmwcpDoNotRound = 1;
+
+    /// <summary>
+    /// タイトルバーを紙の色（テーマの Bg）、窓の縁を墨（Ink）にし、窓の角を丸めない
+    /// （色と角は Windows 11 から。効かなくても何もしない）。文字の色は Windows に任せ、
+    /// 手前にない窓のタイトルがうすくなるのを残す。
+    /// </summary>
+    public static void UsePaperTitleBar(Window window)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
-        var on = 1;
-        _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref on, sizeof(int));
+        Set(hwnd, DwmwaUseImmersiveDarkMode, 0);
+        Set(hwnd, DwmwaCaptionColor, ColorRef(window, "Bg"));
+        Set(hwnd, DwmwaBorderColor, ColorRef(window, "Ink"));
+        Set(hwnd, DwmwaWindowCornerPreference, DwmwcpDoNotRound);
+    }
+
+    private static void Set(IntPtr hwnd, int attribute, int value) =>
+        _ = DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
+
+    /// <summary>テーマの色を COLORREF（0x00BBGGRR）にする。</summary>
+    private static int ColorRef(Window window, string key)
+    {
+        var c = ((SolidColorBrush)window.FindResource(key)).Color;
+        return c.R | (c.G << 8) | (c.B << 16);
     }
 }

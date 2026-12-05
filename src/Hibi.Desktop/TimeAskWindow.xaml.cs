@@ -33,7 +33,7 @@ public partial class TimeAskWindow : Window
         Cancel.Content = ask.CancelLabel;
         Input.Text = ask.Initial;
 
-        SourceInitialized += (_, _) => NativeMethods.UseDarkTitleBar(this);
+        SourceInitialized += (_, _) => NativeMethods.UsePaperTitleBar(this);
         Loaded += (_, _) =>
         {
             Input.Focus();

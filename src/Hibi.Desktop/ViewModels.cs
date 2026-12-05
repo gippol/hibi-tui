@@ -24,8 +24,10 @@ internal static class GoalPalette
 {
     private static readonly Color[] Colors =
     [
-        Color.FromRgb(0x8A, 0xB4, 0xFF), Color.FromRgb(0xFF, 0xB4, 0x54), Color.FromRgb(0xC4, 0x9B, 0xFF),
-        Color.FromRgb(0x5E, 0xD6, 0xC3), Color.FromRgb(0xFF, 0x8F, 0xB1), Color.FromRgb(0xD8, 0xD0, 0x6A),
+        // 藍・緑青・江戸紫・焦茶・納戸・藍鼠（生成りの紙に載る濃い色）。
+        // 朱（計測中・完了）と黄土（見積もり超過）は合図の色なので、まとまりには使わない
+        Color.FromRgb(0x2B, 0x4C, 0x7E), Color.FromRgb(0x2F, 0x6B, 0x55), Color.FromRgb(0x6B, 0x3F, 0x7A),
+        Color.FromRgb(0x6E, 0x45, 0x2C), Color.FromRgb(0x24, 0x60, 0x6F), Color.FromRgb(0x4E, 0x5A, 0x66),
     ];
 
     public static Color Of(TaskService service, Guid goalId)
@@ -39,7 +41,7 @@ internal static class GoalPalette
     public static SolidColorBrush Brush(Color c) => Frozen(new SolidColorBrush(c));
 
     /// <summary>チップの地（色を薄くしたもの）。</summary>
-    public static SolidColorBrush Tint(Color c) => Frozen(new SolidColorBrush(Color.FromArgb(0x26, c.R, c.G, c.B)));
+    public static SolidColorBrush Tint(Color c) => Frozen(new SolidColorBrush(Color.FromArgb(0x1A, c.R, c.G, c.B)));
 
     private static SolidColorBrush Frozen(SolidColorBrush b)
     {

@@ -24,7 +24,7 @@ public partial class WorkLogWindow : Window
         foreach (var l in task.WorkLogs.OrderBy(l => l.Start)) AddRow(WorkLogRow.Format(l));
         Rows.ItemsSource = _rows;
 
-        SourceInitialized += (_, _) => NativeMethods.UseDarkTitleBar(this);
+        SourceInitialized += (_, _) => NativeMethods.UsePaperTitleBar(this);
         Loaded += (_, _) =>
         {
             if (_rows.Count == 0) AddNew();

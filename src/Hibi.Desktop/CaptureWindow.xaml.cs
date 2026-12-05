@@ -63,7 +63,7 @@ public partial class CaptureWindow : Window
         UpdateSlotButtons();
         UpdatePreview();
 
-        SourceInitialized += (_, _) => NativeMethods.UseDarkTitleBar(this);
+        SourceInitialized += (_, _) => NativeMethods.UsePaperTitleBar(this);
         // 候補の窓はウィンドウについて動かないので、動かしたり離れたりしたら閉じる
         LocationChanged += (_, _) => HideSuggest();
         Deactivated += (_, _) => HideSuggest();

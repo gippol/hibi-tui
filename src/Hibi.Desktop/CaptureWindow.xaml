@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Hibi.Desktop"
         Title="さっと追加" Width="700" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
-        Style="{StaticResource DarkWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterScreen"
+        Style="{StaticResource PaperWindow}" Background="{StaticResource Surface}" WindowStartupLocation="CenterScreen"
         PreviewKeyDown="OnPreviewKeyDown">
     <StackPanel Margin="22,18,22,20">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
@@ -17,21 +17,18 @@
         <!-- 名前の候補（> と # のあと）。↑↓で選んで Tab で入れる -->
         <Popup x:Name="Suggest" PlacementTarget="{Binding ElementName=Input}" Placement="Relative" AllowsTransparency="True"
                StaysOpen="True" Focusable="False">
-            <Border Background="{StaticResource Surface2}" BorderBrush="{StaticResource Line2}" BorderThickness="1" CornerRadius="10"
-                    Padding="4" MinWidth="240" MaxWidth="420" Margin="0,0,12,12">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.5" Color="Black" />
-                </Border.Effect>
+            <Border Background="{StaticResource Surface2}" BorderBrush="{StaticResource Line2}" BorderThickness="1"
+                    Padding="4" MinWidth="240" MaxWidth="420">
                 <StackPanel>
                     <ItemsControl x:Name="SuggestList" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type local:SuggestVm}">
-                                <Border x:Name="Item" CornerRadius="7" Padding="10,6" Background="Transparent" Cursor="Hand"
+                                <Border x:Name="Item" Padding="10,6" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Cursor="Hand"
                                         MouseLeftButtonDown="OnSuggestClick">
                                     <DockPanel>
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource Muted}" Margin="16,0,0,0"
                                                    VerticalAlignment="Center" />
-                                        <Ellipse Width="8" Height="8" Fill="{Binding Color}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                        <Rectangle Style="{StaticResource Mark}" Fill="{Binding Color}" Margin="0,0,8,0" VerticalAlignment="Center"
                                                  Visibility="{Binding HasColor, Converter={StaticResource Visible}}" />
                                         <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     </DockPanel>
@@ -39,6 +36,7 @@
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                         <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />
+                                        <Setter TargetName="Item" Property="BorderBrush" Value="{StaticResource Ink}" />
                                     </DataTrigger>
                                     <Trigger SourceName="Item" Property="IsMouseOver" Value="True">
                                         <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />
@@ -54,13 +52,13 @@
             </Border>
         </Popup>
         <WrapPanel Margin="0,10,0,0" TextElement.FontSize="12" TextElement.Foreground="{StaticResource Muted}">
-            <TextBlock Margin="0,0,16,4"><Run Text="~30m  ~1h" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> 見積もり（4hまで）</TextBlock>
-            <TextBlock Margin="0,0,16,4"><Run Text="&gt;名前" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> まとまり（スペースは _）</TextBlock>
-            <TextBlock Margin="0,0,16,4"><Run Text="#名前" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> プロジェクト</TextBlock>
-            <TextBlock Margin="0,0,16,4"><Run x:Name="SlotLegend" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> 入れる先</TextBlock>
+            <TextBlock Margin="0,0,16,4"><Run Text="~30m  ~1h" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> 見積もり（4hまで）</TextBlock>
+            <TextBlock Margin="0,0,16,4"><Run Text="&gt;名前" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> まとまり（スペースは _）</TextBlock>
+            <TextBlock Margin="0,0,16,4"><Run Text="#名前" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> プロジェクト</TextBlock>
+            <TextBlock Margin="0,0,16,4"><Run x:Name="SlotLegend" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> 入れる先</TextBlock>
         </WrapPanel>
 
-        <Border x:Name="PreviewBox" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10"
+        <Border x:Name="PreviewBox" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="1"
                 Padding="8" Margin="0,10,0,0" Visibility="Collapsed">
             <ItemsControl x:Name="Preview" Focusable="False">
                 <ItemsControl.ItemTemplate>
@@ -71,9 +69,9 @@
                                 <TextBlock x:Name="Est" DockPanel.Dock="Right" Text="{Binding EstimateText}" Style="{StaticResource Est}" Margin="8,0,0,0" />
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding ProjectText}" FontSize="12" Foreground="{StaticResource Muted}" Margin="8,0,0,0"
                                            VerticalAlignment="Center" Visibility="{Binding HasProject, Converter={StaticResource Visible}}" />
-                                <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Background="{Binding ChipBackground}" Margin="8,0,0,0"
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Background="{Binding ChipBackground}" BorderBrush="{Binding ChipForeground}" Margin="8,0,0,0"
                                         Visibility="{Binding HasGoal, Converter={StaticResource Visible}}">
-                                    <TextBlock Text="{Binding GoalText}" Foreground="{Binding ChipForeground}" FontSize="11" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding GoalText}" Foreground="{Binding ChipForeground}" FontSize="11" FontWeight="Bold" />
                                 </Border>
                                 <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             </DockPanel>
@@ -106,14 +104,14 @@
         <DockPanel Margin="0,16,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,0,12,0">
-                    <Run Text="Ctrl+Enter" FontFamily="{StaticResource MonoFont}" Foreground="#C3C9D4" /> で確定
+                    <Run Text="Ctrl+Enter" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text}" /> で確定
                 </TextBlock>
                 <Button Style="{StaticResource Btn}" Content="キャンセル" Click="OnCancel" Margin="0,0,8,0" />
                 <Button x:Name="Ok" Style="{StaticResource PrimaryBtn}" Content="追加" Click="OnOk" IsEnabled="False" />
             </StackPanel>
             <StackPanel x:Name="SlotRow" Orientation="Horizontal">
                 <TextBlock Text="入れる先" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <Border Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="9" Padding="3">
+                <Border Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="3">
                     <ItemsControl x:Name="SlotOptions" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>

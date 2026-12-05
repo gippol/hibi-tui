@@ -2,27 +2,31 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
-    <!-- 色: 濃いグレーの地に青を1色。見積もり超過だけオレンジ -->
-    <Color x:Key="BgColor">#0F1115</Color>
-    <SolidColorBrush x:Key="Bg" Color="#0F1115" />
-    <SolidColorBrush x:Key="Bar" Color="#12141A" />
-    <SolidColorBrush x:Key="Surface" Color="#171A21" />
-    <SolidColorBrush x:Key="Surface2" Color="#1E222B" />
-    <SolidColorBrush x:Key="Hover" Color="#262B36" />
-    <SolidColorBrush x:Key="Line" Color="#222631" />
-    <SolidColorBrush x:Key="Line2" Color="#2A2F3A" />
-    <SolidColorBrush x:Key="Text" Color="#E8EAF0" />
-    <SolidColorBrush x:Key="Muted" Color="#9AA3B2" />
-    <SolidColorBrush x:Key="Faint" Color="#7D8595" />
-    <SolidColorBrush x:Key="Accent" Color="#8AB4FF" />
-    <SolidColorBrush x:Key="AccentHover" Color="#A9C7FF" />
-    <SolidColorBrush x:Key="Warn" Color="#FFB454" />
-    <SolidColorBrush x:Key="RunningBg" Color="#1A2333" />
-    <SolidColorBrush x:Key="RunningLine" Color="#558AB4FF" />
-    <SolidColorBrush x:Key="OnAccent" Color="#0F1115" />
+    <!-- 色: 大正の新聞。生成りの紙に墨1色、差し色は朱。見積もり超過だけ黄土。角は丸めず、影も付けない -->
+    <!-- 文字の色は、紙の地（#EFE8D8）やホバーの地（#E2D8C1）に小さな字で載せても 4.5:1 以上の明暗差がある濃さにしている -->
+    <SolidColorBrush x:Key="Bg" Color="#EFE8D8" />
+    <SolidColorBrush x:Key="Bar" Color="#EFE8D8" />
+    <SolidColorBrush x:Key="Surface" Color="#F4EFE3" />
+    <SolidColorBrush x:Key="Surface2" Color="#E7DFCC" />
+    <SolidColorBrush x:Key="Hover" Color="#E2D8C1" />
+    <SolidColorBrush x:Key="Line" Color="#C9BEA6" />
+    <SolidColorBrush x:Key="Line2" Color="#2A2520" />
+    <SolidColorBrush x:Key="Ink" Color="#1E1A16" />
+    <SolidColorBrush x:Key="Text" Color="#1E1A16" />
+    <SolidColorBrush x:Key="Muted" Color="#5C5449" />
+    <SolidColorBrush x:Key="Faint" Color="#645B4E" />
+    <SolidColorBrush x:Key="Accent" Color="#A8321E" />
+    <SolidColorBrush x:Key="Warn" Color="#8A5700" />
+    <SolidColorBrush x:Key="WarnBg" Color="#EFE3C6" />
+    <SolidColorBrush x:Key="RunningBg" Color="#EDDCCF" />
+    <SolidColorBrush x:Key="RunningLine" Color="#A8321E" />
+    <SolidColorBrush x:Key="OnAccent" Color="#F4EFE3" />
+    <SolidColorBrush x:Key="Backdrop" Color="#801E1A16" />
 
-    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI, Yu Gothic UI, Meiryo UI</FontFamily>
-    <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, BIZ UDGothic</FontFamily>
+    <!-- 明朝が入っていない Windows でも日本語が崩れないよう、どの Windows にもある字体を最後に置く -->
+    <FontFamily x:Key="UiFont">BIZ UDPMincho, Yu Mincho, MS PMincho, Yu Gothic UI, Meiryo UI</FontFamily>
+    <!-- 数字と記号は活字風の Courier New（明朝の ~ は ‾ に見えるため）。かなと漢字は BIZ UD明朝 -->
+    <FontFamily x:Key="MonoFont">Courier New, BIZ UDMincho, MS Mincho, Yu Gothic UI</FontFamily>
 
     <BooleanToVisibilityConverter x:Key="Visible" />
     <sys:Boolean x:Key="True">True</sys:Boolean>
@@ -47,9 +51,9 @@
         <Setter Property="Stretch" Value="Uniform" />
         <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}" />
         <Setter Property="StrokeThickness" Value="2" />
-        <Setter Property="StrokeStartLineCap" Value="Round" />
-        <Setter Property="StrokeEndLineCap" Value="Round" />
-        <Setter Property="StrokeLineJoin" Value="Round" />
+        <Setter Property="StrokeStartLineCap" Value="Square" />
+        <Setter Property="StrokeEndLineCap" Value="Square" />
+        <Setter Property="StrokeLineJoin" Value="Miter" />
     </Style>
     <Style x:Key="FillIcon" TargetType="Path">
         <Setter Property="Width" Value="13" />
@@ -58,15 +62,31 @@
         <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}" />
     </Style>
 
+    <!-- 色の目印（まとまり・計測中）: 四角 -->
+    <Style x:Key="Mark" TargetType="Rectangle">
+        <Setter Property="Width" Value="8" />
+        <Setter Property="Height" Value="8" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- 見出しの下の罫（太い線と細い線の二重） -->
+    <Style x:Key="DoubleRule" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{StaticResource Ink}" />
+        <Setter Property="BorderThickness" Value="0,3,0,1" />
+        <Setter Property="Height" Value="7" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
     <!-- キーの表示 -->
     <Style x:Key="Kbd" TargetType="ContentControl">
         <Setter Property="Focusable" Value="False" />
-        <Setter Property="Foreground" Value="#C3C9D4" />
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <Border BorderBrush="#3A4150" BorderThickness="1" CornerRadius="5" Padding="6,1" Margin="0,0,4,0" VerticalAlignment="Center">
-                        <TextBlock Text="{TemplateBinding Content}" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold"
+                    <Border BorderBrush="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="1" Padding="5,0,5,1"
+                            Margin="0,0,4,0" VerticalAlignment="Center" Opacity="0.85">
+                        <TextBlock Text="{TemplateBinding Content}" FontFamily="{StaticResource MonoFont}" FontSize="11"
                                    Foreground="{TemplateBinding Foreground}" />
                     </Border>
                 </ControlTemplate>
@@ -78,23 +98,30 @@
     <Style x:Key="Btn" TargetType="Button">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Foreground" Value="{StaticResource Text}" />
-        <Setter Property="Background" Value="{StaticResource Surface2}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Line2}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{StaticResource Ink}" />
+        <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="FontSize" Value="13" />
-        <Setter Property="Height" Value="36" />
+        <Setter Property="Height" Value="34" />
         <Setter Property="Padding" Value="14,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <!-- 押せる手ごたえ: 文字の色をうすく重ねる（白地のボタンは暗く、墨べたのボタンは明るくなる） -->
+                        <Border x:Name="H" Background="{TemplateBinding Foreground}" Opacity="0" IsHitTestVisible="False" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="B" Property="Opacity" Value="0.85" />
+                            <Setter TargetName="H" Property="Opacity" Value="0.12" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="H" Property="Opacity" Value="0.22" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="B" Property="Opacity" Value="0.4" />
@@ -104,48 +131,50 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- 主な操作: 墨べた白抜き -->
     <Style x:Key="PrimaryBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
         <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
-        <Setter Property="Background" Value="{StaticResource Accent}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+        <Setter Property="Background" Value="{StaticResource Ink}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Ink}" />
     </Style>
     <Style x:Key="WarnBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
-        <Setter Property="Foreground" Value="#1A1206" />
+        <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
         <Setter Property="Background" Value="{StaticResource Warn}" />
         <Setter Property="BorderBrush" Value="{StaticResource Warn}" />
-        <Setter Property="Height" Value="32" />
+        <Setter Property="Height" Value="30" />
     </Style>
 
-    <!-- タブ・切り替え: Tag が True なら選んでいる -->
+    <!-- タブ・切り替え: Tag が True なら選んでいる（墨べた白抜き） -->
     <Style x:Key="TabBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
-        <Setter Property="Height" Value="32" />
+        <Setter Property="Height" Value="30" />
         <Style.Triggers>
             <Trigger Property="Tag" Value="{StaticResource True}">
-                <Setter Property="Background" Value="{StaticResource Hover}" />
-                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                <Setter Property="Background" Value="{StaticResource Ink}" />
+                <Setter Property="BorderBrush" Value="{StaticResource Ink}" />
+                <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
     <Style x:Key="IconBtn" TargetType="Button">
         <Setter Property="Focusable" Value="False" />
-        <Setter Property="Width" Value="32" />
-        <Setter Property="Height" Value="32" />
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="8">
+                    <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="B" Property="Background" Value="{StaticResource Hover}" />
+                            <Setter TargetName="B" Property="BorderBrush" Value="{StaticResource Ink}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="B" Property="Opacity" Value="0.25" />
@@ -156,7 +185,7 @@
         </Setter>
     </Style>
 
-    <!-- 完了のチェック: Tag が True なら完了 -->
+    <!-- 完了のチェック: Tag が True なら完了（朱の判） -->
     <Style x:Key="CheckBtn" TargetType="Button">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Cursor" Value="Hand" />
@@ -164,8 +193,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="B" Width="22" Height="22" CornerRadius="6" BorderThickness="1.5" BorderBrush="#4A5263" Background="Transparent">
-                        <Path x:Name="P" Data="{StaticResource IconCheck}" Style="{StaticResource LineIcon}" Width="13" Height="13" StrokeThickness="3" Visibility="Collapsed" />
+                    <Border x:Name="B" Width="18" Height="18" BorderThickness="1.5" BorderBrush="{StaticResource Ink}" Background="Transparent">
+                        <Path x:Name="P" Data="{StaticResource IconCheck}" Style="{StaticResource LineIcon}" Width="11" Height="11" StrokeThickness="3" Visibility="Collapsed" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -184,17 +213,17 @@
 
     <!-- 細いバー -->
     <Style x:Key="Meter" TargetType="ProgressBar">
-        <Setter Property="Height" Value="6" />
+        <Setter Property="Height" Value="5" />
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Maximum" Value="1" />
-        <Setter Property="Foreground" Value="{StaticResource Accent}" />
+        <Setter Property="Foreground" Value="{StaticResource Ink}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
-                    <Border CornerRadius="3" Background="{StaticResource Hover}" ClipToBounds="True">
+                    <Border Background="{StaticResource Hover}" ClipToBounds="True">
                         <Grid>
                             <Border x:Name="PART_Track" />
-                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="3" />
+                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" />
                         </Grid>
                     </Border>
                 </ControlTemplate>
@@ -202,10 +231,10 @@
         </Setter>
     </Style>
 
-    <!-- 暗い地に合う細いスクロールバー -->
+    <!-- 細いスクロールバー -->
     <Style TargetType="ScrollBar">
-        <Setter Property="Width" Value="8" />
-        <Setter Property="MinWidth" Value="8" />
+        <Setter Property="Width" Value="6" />
+        <Setter Property="MinWidth" Value="6" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
@@ -215,7 +244,7 @@
                             <Thumb>
                                 <Thumb.Template>
                                     <ControlTemplate TargetType="Thumb">
-                                        <Border Background="#3A4150" CornerRadius="4" Margin="1,0" />
+                                        <Border Background="{StaticResource Line}" Margin="1,0" />
                                     </ControlTemplate>
                                 </Thumb.Template>
                             </Thumb>
@@ -233,8 +262,8 @@
     </Style>
 
     <Style x:Key="Chip" TargetType="Border">
-        <Setter Property="CornerRadius" Value="999" />
-        <Setter Property="Padding" Value="8,1,8,2" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="6,0,6,1" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
@@ -245,19 +274,20 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <Style x:Key="DarkWindow" TargetType="Window">
+    <Style x:Key="PaperWindow" TargetType="Window">
         <Setter Property="Background" Value="{StaticResource Bg}" />
         <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
     </Style>
 
     <Style x:Key="Input" TargetType="TextBox">
         <Setter Property="Foreground" Value="{StaticResource Text}" />
-        <Setter Property="Background" Value="{StaticResource Bg}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Line2}" />
+        <Setter Property="Background" Value="{StaticResource Surface}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Ink}" />
         <Setter Property="CaretBrush" Value="{StaticResource Text}" />
         <Setter Property="SelectionBrush" Value="{StaticResource Accent}" />
         <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
@@ -266,8 +296,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1" CornerRadius="10">
+                    <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
                         <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" />
                     </Border>
                     <ControlTemplate.Triggers>
