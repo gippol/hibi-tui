@@ -96,6 +96,30 @@ public sealed partial class TaskService
     }
 
     /// <summary>
+    /// JSON から読んだタスク（<see cref="TaskJson"/>）をまとめて足す。メモ・期限・優先度も付ける。
+    /// 1つでも読めていないものがあれば何も足さずに <see cref="ArgumentException"/>。
+    /// </summary>
+    public IReadOnlyList<TaskItem> ImportTasks(IReadOnlyList<TaskJson.Item> items, PlanSlot defaultSlot)
+    {
+        if (items.FirstOrDefault(i => !i.IsValid) is { } bad)
+            throw new ArgumentException($"「{bad.Line.Title}」: {bad.Problem}");
+        RequireValid(items.Select(i => i.Line).ToList());
+        var order = NextOrder();
+        var added = items.Select(i =>
+        {
+            var task = NewTask(i.Line, i.Line.Slot ?? defaultSlot, null, null, order++);
+            (task.Memo, task.Due, task.Priority) = (Normalize(i.Details.Memo), i.Details.Due, i.Details.Priority);
+            return task;
+        }).ToList();
+        Data.Tasks.AddRange(added);
+        OnChanged();
+        return added;
+    }
+
+    /// <summary>同じタイトルの未完了タスクがあるか（取り込むときに二重にしないため）。</summary>
+    public bool HasOpenTask(string title) => Data.Tasks.Any(t => !t.IsCompleted && t.Title == title);
+
+    /// <summary>
     /// 一行記法で書き直す。タイトルは置き換え、見積もり・まとまり・プロジェクト・区切りは書いたものだけ変える。
     /// <paramref name="details"/> を渡すと、メモ・期限・優先度もそれで置き換える（空白だけのメモ・null の期限は「なし」）。
     /// </summary>

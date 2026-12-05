@@ -72,6 +72,7 @@ public partial class MainWindow
             case Key.N when KeyRead.Shift: EditPastNotes(); break;
             case Key.N: EditNotes(_service.Today); break;
             case Key.W: PeriodReport(); break;
+            case Key.I when KeyRead.Shift: ImportJson(); break;
             case Key.I: PickCalendarFile(); break;
             case Key.C: EditSettings(); break;
             case Key.Escape when _filterText.Length > 0: FilterInput.Text = ""; break;
