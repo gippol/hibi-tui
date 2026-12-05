@@ -138,5 +138,5 @@ public class ReportGeneratorTests
     [InlineData(60 * 61 + 59, "1h01m")]
     [InlineData(60 * 60 * 12 + 60 * 5, "12h05m")]
     public void 時間は分未満を切り捨てる(int seconds, string expected) =>
-        Assert.Equal(expected, DurationFormat.Short(TimeSpan.FromSeconds(seconds)));
+        Assert.Equal(expected, DurationFormat.Compact(TimeSpan.FromSeconds(seconds)));
 }
