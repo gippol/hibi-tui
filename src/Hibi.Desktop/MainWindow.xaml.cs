@@ -360,6 +360,15 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---------- 週報・月報（W） ----------
+
+    private void PeriodReport()
+    {
+        var window = new PeriodReportWindow(from => TaskArchive.ViewFrom(_service, _store, from), _config.ReportDirectoryPath,
+            _service.Today, PeriodKind.Week) { Owner = DialogOwner() };
+        if (window.ShowDialog() == true && window.Message is { } message) ShowStatus(message);
+    }
+
     // ---------- カレンダーから取り込む（I / .ics・.zip のドロップ） ----------
 
     /// <summary>何日先までの予定を出すか（今日を含む）。</summary>
@@ -650,6 +659,7 @@ public partial class MainWindow : Window
             case Key.G: CycleGoal(); break;
             case Key.R: Report(); break;
             case Key.N: EditNotes(); break;
+            case Key.W: PeriodReport(); break;
             case Key.I: PickCalendarFile(); break;
             case Key.Escape when _filterGoal is not null: SetFilter(null); break;
             case Key.Up or Key.K: MoveSelection(0, -1); break;
@@ -888,6 +898,8 @@ public partial class MainWindow : Window
     private void OnAdd(object sender, RoutedEventArgs e) => OpenCapture(CaptureMode.Add);
 
     private void OnReport(object sender, RoutedEventArgs e) => Report();
+
+    private void OnPeriodReport(object sender, RoutedEventArgs e) => PeriodReport();
 
     private void OnStop(object sender, RoutedEventArgs e) => _service.Stop();
 
