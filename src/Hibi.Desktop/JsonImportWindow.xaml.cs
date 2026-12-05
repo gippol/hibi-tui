@@ -90,6 +90,7 @@ public partial class JsonImportWindow : Window
         if (item.Details.Due is { } d) parts.Add($"〆{DueText.Label(d, _service.Today)}");
         if (item.Details.Priority == TaskPriority.High) parts.Add("高");
         if (item.Details.Priority == TaskPriority.Low) parts.Add("低");
+        if (line.Repeat is { } r) parts.Add("↻ " + r.Label);
         if (item.Details.Memo is not null) parts.Add("メモあり");
         if (duplicate) parts.Add("（同じタイトルのタスクがあります）");
         return string.Join("  ", parts);

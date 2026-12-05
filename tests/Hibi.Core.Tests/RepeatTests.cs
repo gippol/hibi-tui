@@ -311,6 +311,111 @@ public sealed class RepeatTests : IDisposable
         Assert.Equal(0, changed);
     }
 
+    // ---------- 日報の明日の予定 ----------
+
+    private static string TomorrowSection(string report)
+    {
+        var start = report.IndexOf("## 明日の予定\n", StringComparison.Ordinal) + "## 明日の予定\n".Length;
+        var end = report.IndexOf("\n\n", start, StringComparison.Ordinal);
+        return (end < 0 ? report[start..] : report[start..end]).TrimEnd('\n');
+    }
+
+    [Fact]
+    public void 日報の明日の予定に次の回が出る繰り返しを載せる()
+    {
+        var (svc, clock) = Create(); // 金曜
+        clock.Set(FakeClock.At(2026, 11, 5, 9, 0)); // 木曜に付ける
+        AddRepeating(svc, "メールを確認する *毎日");
+        AddRepeating(svc, "朝会 *平日");
+        AddRepeating(svc, "週次レビュー *金");
+        AddRepeating(svc, "家賃を払う *毎月27日");
+        var task = svc.Capture(CaptureLine.Parse("設計を書く"), PlanSlot.Today);
+        foreach (var t in svc.OpenTasks().Where(t => t.RepeatId is not null)) svc.Complete(t.Id);
+        svc.SetTomorrow(svc.Today, [task.Id]);
+
+        var lines = TomorrowSection(ReportGenerator.Generate(svc, svc.Today));
+
+        Assert.Equal("""
+            - 設計を書く
+            - メールを確認する（毎日）
+            - 朝会（平日）
+            - 週次レビュー（毎週 金）
+            """.ReplaceLineEndings("\n"), lines);
+    }
+
+    [Fact]
+    public void 金曜の日報には月曜までに出る繰り返しを載せる()
+    {
+        var (svc, _) = Create(); // 金曜
+        AddRepeating(svc, "週次の計画 *月");
+        AddRepeating(svc, "朝会 *平日");
+        AddRepeating(svc, "水曜の定例 *水");
+        foreach (var t in svc.OpenTasks()) svc.Complete(t.Id);
+        svc.SetTomorrow(svc.Today, []);
+
+        var lines = TomorrowSection(ReportGenerator.Generate(svc, svc.Today));
+
+        Assert.Equal("- 週次の計画（毎週 月）\n- 朝会（平日）", lines);
+    }
+
+    [Fact]
+    public void 予定に入っている持ち越しの回とは重ねない()
+    {
+        var (svc, _) = Create();
+        var t = AddRepeating(svc, "日報を書く *毎日");
+        svc.SetTomorrow(svc.Today, [t.Id]);
+
+        Assert.Equal("- 日報を書く（毎日）", TomorrowSection(ReportGenerator.Generate(svc, svc.Today)));
+    }
+
+    [Fact]
+    public void 予定を選んでいない日には繰り返しも載せない()
+    {
+        var (svc, _) = Create();
+        AddRepeating(svc, "日報を書く *毎日");
+
+        Assert.Equal("なし", TomorrowSection(ReportGenerator.Generate(svc, svc.Today)));
+    }
+
+    // ---------- JSON から取り込む ----------
+
+    [Theory]
+    [InlineData("毎日", "毎日")]
+    [InlineData("*平日", "平日")]
+    [InlineData("weekdays", "平日")]
+    [InlineData("Daily", "毎日")]
+    [InlineData("月水金", "毎週 月・水・金")]
+    [InlineData("毎月1日", "毎月1日")]
+    public void JSONの繰り返しを読む(string value, string label)
+    {
+        var item = Assert.Single(TaskJson.Read($$"""[{ "title": "朝会", "repeat": "{{value}}" }]""", new DateOnly(2026, 11, 6)).Items);
+
+        Assert.True(item.IsValid);
+        Assert.Equal(label, item.Line.Repeat?.Label);
+    }
+
+    [Fact]
+    public void JSONの読めない繰り返しは理由を出す()
+    {
+        var item = Assert.Single(TaskJson.Read("""[{ "title": "朝会", "repeat": "毎年" }]""", new DateOnly(2026, 11, 6)).Items);
+
+        Assert.False(item.IsValid);
+        Assert.Contains("繰り返し「毎年」", item.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void JSONから取り込んだ繰り返しは次の回も出る()
+    {
+        var (svc, clock) = Create();
+        var items = TaskJson.Read("""[{ "title": "朝会", "estimate": "15m", "priority": "high", "repeat": "毎日" }]""", svc.Today).Items;
+        var t = Assert.Single(svc.ImportTasks(items, PlanSlot.Later));
+        svc.Complete(t.Id);
+
+        NextDay(clock);
+        var next = Assert.Single(svc.RunRepeats());
+        Assert.Equal(("朝会", 15, TaskPriority.High), (next.Title, next.EstimateMinutes, next.Priority));
+    }
+
     // ---------- 保存 ----------
 
     [Fact]

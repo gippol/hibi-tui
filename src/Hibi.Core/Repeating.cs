@@ -207,6 +207,20 @@ public sealed partial class TaskService
         return created;
     }
 
+    /// <summary>
+    /// <paramref name="day"/> の次の平日（月〜金）までに回が出る繰り返し（作った順）。日報の「明日の予定」に載せる。
+    /// 金曜なら土・日・月のどれかに出るもの。タイトルは次の回に使うもの（いちばん新しい回のタイトル）。
+    /// </summary>
+    public IReadOnlyList<(Repeat Repeat, string Title)> RepeatsComingAfter(DateOnly day)
+    {
+        var until = day.AddDays(1);
+        while (until.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) until = until.AddDays(1);
+        return Data.Repeats
+            .Where(r => Enumerable.Range(1, until.DayNumber - day.DayNumber).Any(n => r.Pattern.Occurs(day.AddDays(n))))
+            .Select(r => (r, Data.Tasks.Where(t => t.RepeatId == r.Id).MaxBy(t => t.CreatedAt)?.Title ?? r.Title))
+            .ToList();
+    }
+
     /// <summary>前の回を出した日より後、今日までに繰り返しの日があるか。さかのぼるのは1年まで。</summary>
     private static bool IsDue(Repeat repeat, DateOnly today)
     {

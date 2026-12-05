@@ -8,7 +8,7 @@ namespace Hibi.Core;
 /// タスクを JSON から取り込む（LLM に作ってもらったタスク案など）。形は <see cref="Prompt"/> に書いたとおり:
 /// <code>
 /// [ { "title": "登録 API を実装する", "estimate": "2h", "goal": "ユーザー登録", "project": "webapp", "activity": "実装",
-///     "slot": "week", "due": "2027-01-10", "priority": "high", "memo": "..." } ]
+///     "slot": "week", "due": "2027-01-10", "priority": "high", "repeat": "平日", "memo": "..." } ]
 /// </code>
 /// 配列のほか <c>{ "tasks": [...] }</c> も読む。前後の文や <c>```json</c> の囲みは飛ばす。
 /// 書いていない項目は、見積もり <see cref="Estimate.Default"/>・入れる先は呼ぶ側の既定・期限なし・優先度は普通。
@@ -140,7 +140,14 @@ public static class TaskJson
             else problems.Add($"優先度「{p}」は読めません（high・normal・low）");
         }
 
-        var line = new CaptureLine.Result(title, estimate, project, activity, goal, slot);
+        RepeatPattern? repeat = null;
+        if (Text(e, "repeat") is { Length: > 0 } rp)
+        {
+            repeat = ReadRepeat(rp);
+            if (repeat is null) problems.Add($"繰り返し「{rp}」は読めません（毎日・平日・月水金・毎月15日）");
+        }
+
+        var line = new CaptureLine.Result(title, estimate, project, activity, goal, slot, repeat);
         var details = new TaskDetails(Memo(e), due, priority);
         return new(line, details, problems.Count == 0 ? null : string.Join("。", problems));
     }
@@ -217,6 +224,14 @@ public static class TaskJson
         _ => PlanSlots.FromKeyword(s.TrimStart('@')),
     };
 
+    /// <summary>一行記法の <c>*</c> のあと（毎日・平日・月水金・毎月15日。<c>*</c> を付けてもよい）か、daily・weekdays。</summary>
+    private static RepeatPattern? ReadRepeat(string s) => s.ToLowerInvariant() switch
+    {
+        "daily" or "everyday" or "every day" => RepeatPattern.Daily,
+        "weekdays" or "weekday" => RepeatPattern.Weekdays,
+        _ => RepeatPattern.Parse(s[0] is '*' or '＊' ? s : "*" + s),
+    };
+
     private static TaskPriority? ReadPriority(string s) => s.ToLowerInvariant() switch
     {
         "high" or "高" => TaskPriority.High,
@@ -265,6 +280,7 @@ public static class TaskJson
         sb.AppendLine("- slot: いつやるか。today（今日）・week（今週）・later（あとで）。今週やれる量だけ week にし、残りは later");
         sb.AppendLine("- due: 期限（YYYY-MM-DD）。本当に締め切りのあるものだけ。なければ書かない");
         sb.AppendLine("- priority: high・normal・low。なければ書かない（普通）");
+        sb.AppendLine("- repeat: 決まった日に繰り返しやるもの（毎朝の確認・週次の振り返りなど）だけ。毎日・平日・月水金（曜日を並べる）・毎月15日 のどれかの形。なければ書かない");
         sb.AppendLine("- memo: 手順・参考資料・URL など。Markdown（- [ ] のチェックも可）。改行は \\n");
         sb.AppendLine("- やる順に並べる（設計 → 実装 → テスト → レビューなど。前のタスクが終わらないとできないものは後ろに。取り込むとこの順に並ぶ）");
         sb.AppendLine(c, $"- 今日は {today.ToString("yyyy-MM-dd", c)}（{BusinessDayCalendar.JaWeekday(today)}）");
