@@ -272,6 +272,33 @@ public sealed class RepeatTests : IDisposable
     }
 
     [Fact]
+    public void まとまりの進み具合に繰り返しの回は数えない()
+    {
+        var (svc, clock) = Create();
+        var a = svc.Capture(CaptureLine.Parse("設計する ~1h >アプリ"), PlanSlot.Today);
+        svc.Capture(CaptureLine.Parse("実装する ~2h >アプリ"), PlanSlot.Week);
+        var r = AddRepeating(svc, "進みを記録する ~15m >アプリ *毎日");
+        var goal = svc.FindGoal(a.GoalId)!.Id;
+        svc.Complete(a.Id);
+
+        for (var i = 0; i < 3; i++)
+        {
+            foreach (var t in svc.OpenTasks().Where(t => t.RepeatId is not null)) svc.Complete(t.Id);
+            NextDay(clock);
+            svc.RunRepeats();
+        }
+
+        Assert.Equal((1, 2, 120), svc.GoalProgress(goal));
+
+        // 止めても、完了した回は数えないまま。今の回はふつうのタスクとして数える
+        var current = svc.OpenTasks().Single(t => t.RepeatId is not null);
+        svc.Update(current.Id, CaptureLine.Parse("進みを記録する ~15m"));
+        Assert.Equal((1, 3, 135), svc.GoalProgress(goal));
+        Assert.All(svc.Data.Tasks.Where(t => t.Title == "進みを記録する" && t.IsCompleted), t => Assert.NotNull(t.RepeatId));
+        Assert.Null(svc.RepeatOf(r));
+    }
+
+    [Fact]
     public void 何も出さない日は保存もしない()
     {
         var (svc, _) = Create();

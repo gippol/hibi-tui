@@ -61,12 +61,15 @@ internal static class Labels
         _ => "普通",
     };
 
-    /// <summary>まとまりの残り（「残り 2h・3件」、すべて終わっていれば「すべて完了・5件」）。</summary>
+    /// <summary>
+    /// まとまりの残り（「残り 2h・3件」、すべて終わっていれば「すべて完了・5件」、繰り返しのタスクしかなければ「繰り返しのみ」）。
+    /// 繰り返しの回は数えない（<see cref="TaskService.GoalProgress"/>）。
+    /// </summary>
     public static string GoalRemaining(TaskService service, Guid goalId)
     {
-        var (_, total, remaining) = service.GoalProgress(goalId);
-        var open = service.Data.Tasks.Count(t => t.GoalId == goalId && !t.IsCompleted);
-        return open > 0 ? $"残り {Estimate.Format(remaining)}・{open}件" : $"すべて完了・{total}件";
+        var (done, total, remaining) = service.GoalProgress(goalId);
+        var open = total - done;
+        return total == 0 ? "繰り返しのみ" : open > 0 ? $"残り {Estimate.Format(remaining)}・{open}件" : $"すべて完了・{total}件";
     }
 }
 

@@ -25,10 +25,13 @@ public sealed partial class TaskService
 
     public Goal? FindGoal(Guid? id) => id is null ? null : Data.Goals.Find(g => g.Id == id);
 
-    /// <summary>まとまりの進み具合。完了数・全体数・残りの見積もり（分）。</summary>
+    /// <summary>
+    /// まとまりの進み具合。完了数・全体数・残りの見積もり（分）。
+    /// 繰り返しの回（<see cref="TaskItem.RepeatId"/> のあるもの）は数えない（回が出るたびに全体が増え、終わらなくなるため）。
+    /// </summary>
     public (int Done, int Total, int RemainingMinutes) GoalProgress(Guid goalId)
     {
-        var tasks = Data.Tasks.Where(t => t.GoalId == goalId).ToList();
+        var tasks = Data.Tasks.Where(t => t.GoalId == goalId && t.RepeatId is null).ToList();
         return (tasks.Count(t => t.IsCompleted), tasks.Count, EstimateTotal(tasks));
     }
 
