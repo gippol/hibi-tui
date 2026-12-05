@@ -5,8 +5,8 @@
 
 > [!WARNING]
 > **TUI 版（`src/Hibi`）は非推奨（2026-12-06〜）。今後は GUI 版（hibi-desktop）を使う。**
-> TUI 版には新しい機能を足さない。週報・月報と過去の日の書き直しを GUI 版に入れたあとで、TUI 版は消す予定
-> （[docs/TODO.md](docs/TODO.md)）。
+> TUI 版には新しい機能を足さない。週報・月報と過去の日の書き直しは GUI 版に入れた。
+> アーカイブと TUI 版のデータの扱いを片付けたら、TUI 版は消す予定（[docs/TODO.md](docs/TODO.md)）。
 > データは TUI 版と GUI 版で別のフォルダにあり、TUI 版の記録は GUI 版からは見えない。
 
 ## GUI 版（hibi-desktop）
