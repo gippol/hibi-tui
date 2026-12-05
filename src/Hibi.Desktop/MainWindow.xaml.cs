@@ -63,6 +63,7 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => OnSourceInitialized();
         Loaded += (_, _) =>
         {
+            _service.RunRepeats();
             Refresh();
             _ticker.Start();
             Keyboard.Focus(this);
@@ -164,6 +165,7 @@ public partial class MainWindow : Window
         if (_service.Today != _day)
         {
             _day = _service.Today;
+            _service.RunRepeats(); // 出したり持ち越したりしたら OnChanged でも描き直されるが、何もなくても日付は描き直す
             Refresh();
             return;
         }
@@ -378,7 +380,8 @@ public partial class MainWindow : Window
 
     private void Delete(TaskItem task)
     {
-        var answer = MessageBox.Show(this, $"「{task.Title}」を削除しますか？\n作業記録も消えます。", "削除",
+        var repeatNote = _service.RepeatOf(task) is null ? "" : "\n繰り返しは続きます（止めるには、書き直すで * を消します）。";
+        var answer = MessageBox.Show(this, $"「{task.Title}」を削除しますか？\n作業記録も消えます。{repeatNote}", "削除",
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes) return;
         _selectedId = NeighborOf(task.Id);

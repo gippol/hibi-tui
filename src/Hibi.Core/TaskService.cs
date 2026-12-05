@@ -279,9 +279,11 @@ public sealed partial class TaskService(TaskData data, BusinessDayCalendar calen
         OnChanged();
     }
 
+    /// <summary>タスクを消す。繰り返しの回なら、繰り返しは続く（次の繰り返しの日にまた出る）。</summary>
     public void Delete(Guid id)
     {
         var task = Get(id);
+        SyncTemplatesOf([task]);
         Data.Tasks.Remove(task);
         foreach (var day in Data.Days.Values)
             day.TomorrowTaskIds?.Remove(id);
@@ -692,6 +694,7 @@ public sealed partial class TaskService(TaskData data, BusinessDayCalendar calen
     /// <summary>アーカイブに移したタスクを外す。日ごとの記録（明日の予定）は過去の日報のために残す。</summary>
     public void RemoveArchived(IReadOnlyCollection<Guid> ids)
     {
+        SyncTemplatesOf(Data.Tasks.Where(t => ids.Contains(t.Id)).ToList());
         if (Data.Tasks.RemoveAll(t => ids.Contains(t.Id)) > 0) OnChanged();
     }
 

@@ -70,6 +70,7 @@ public static class PlanSlots
 /// <item><c>#名前</c> / <c>#名前/作業分類</c>（<c>＃</c> も可）: プロジェクトと作業分類</item>
 /// <item>まとまり・プロジェクトの名前にスペースを入れるときは <c>_</c> で書く（<c>&gt;hibi_GUI化</c>）。<c>_</c> そのものは <c>\_</c></item>
 /// <item><c>@今日</c> / <c>@今週</c> / <c>@あとで</c>（<see cref="PlanSlots"/>）: いつやるか</item>
+/// <item><c>*毎日</c> / <c>*平日</c> / <c>*月水金</c> / <c>*毎月15日</c>（<see cref="RepeatPattern"/>）: 繰り返し</item>
 /// </list>
 /// 当てはまらない語はタイトルに残す。<c>\</c> で始めた語は記法として読まずにタイトルに残す（<c>\</c> は取る）。
 /// 同じ種類を2回書いたら後のほうを使う。
@@ -88,7 +89,8 @@ public static partial class CaptureLine
     }
 
     /// <summary>取り出した結果。書かれていなかったものは null。</summary>
-    public sealed record Result(string Title, int? EstimateMinutes, string? Project, string? Activity, string? Goal, PlanSlot? Slot)
+    public sealed record Result(string Title, int? EstimateMinutes, string? Project, string? Activity, string? Goal, PlanSlot? Slot,
+        RepeatPattern? Repeat = null)
     {
         public Problem Problem =>
             Title.Length == 0 ? Problem.NoTitle
@@ -104,6 +106,7 @@ public static partial class CaptureLine
         int? estimate = null;
         string? project = null, activity = null, goal = null;
         PlanSlot? slot = null;
+        RepeatPattern? repeat = null;
         var rest = new List<string>();
 
         foreach (var word in line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
@@ -114,9 +117,10 @@ public static partial class CaptureLine
             else if (AsProject(word) is { } p)
                 (project, activity) = (UnescapeName(p.Project).Trim(), p.Activity is null ? null : UnescapeName(p.Activity).Trim() is { Length: > 0 } a ? a : null);
             else if (AsSlot(word) is { } s) slot = s;
+            else if (RepeatPattern.Parse(word) is { } r) repeat = r;
             else rest.Add(word);
         }
-        return new Result(string.Join(' ', rest), estimate, project, activity, goal, slot);
+        return new Result(string.Join(' ', rest), estimate, project, activity, goal, slot, repeat);
     }
 
     /// <summary>1行に1つ。空の行は飛ばす。</summary>
@@ -136,7 +140,7 @@ public static partial class CaptureLine
     /// タスクを一行記法に戻す（編集するときの初めの値）。そのまま読み直すと同じ中身になるように、
     /// 記法に見えるタイトルの語は <c>\</c> を付け、名前の <c>_</c> は <c>\_</c> にする。
     /// </summary>
-    public static string Format(TaskItem task, string? goalName)
+    public static string Format(TaskItem task, string? goalName, RepeatPattern? repeat = null)
     {
         var title = string.Join(' ', task.Title.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .Select(w => w[0] == '\\' || IsMarkup(w) ? "\\" + w : w));
@@ -144,11 +148,13 @@ public static partial class CaptureLine
         if (task.EstimateMinutes is { } e) parts.Add("~" + Estimate.Format(e));
         if (goalName is not null) parts.Add(">" + EscapeName(goalName));
         if (task.Project is { } p) parts.Add("#" + EscapeName(p) + (task.Activity is { } a ? "/" + EscapeName(a) : ""));
+        if (repeat is not null) parts.Add(repeat.Markup);
         return string.Join(' ', parts);
     }
 
     private static bool IsMarkup(string word) =>
-        AsEstimate(word) is not null || IsGoal(word) || AsProject(word) is not null || AsSlot(word) is not null;
+        AsEstimate(word) is not null || IsGoal(word) || AsProject(word) is not null || AsSlot(word) is not null
+        || RepeatPattern.Parse(word) is not null;
 
     private static bool IsGoal(string word) => word.Length > 1 && word[0] is '>' or '＞';
 
@@ -187,5 +193,11 @@ public static partial class CaptureLine
         line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .Where(w => w.Length > 1 && w[0] is '@' or '＠' && AsSlot(w) is null)
             .Select(w => w[1..])
+            .ToList();
+
+    /// <summary>繰り返しとして読めなかった <c>*言葉</c>（タイトルに残ったもの）。</summary>
+    public static IReadOnlyList<string> UnknownRepeatWords(string line) =>
+        line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Where(RepeatPattern.LooksLikeRepeat)
             .ToList();
 }

@@ -40,6 +40,7 @@ public partial class MainWindow
         {
             _service.Calendar = new BusinessDayCalendar(edited.DayBoundaryTime);
             _day = _service.Today;
+            _service.RunRepeats(); // 切り替わりを変えて業務日が進んだら、その日の回を出す
         }
         Refresh();
         ShowStatus(dataChanged ? "設定を保存しました（データのフォルダは次の起動から）" : "設定を保存しました");

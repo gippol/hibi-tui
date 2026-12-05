@@ -58,9 +58,9 @@ public partial class CaptureWindow : Window
                 break;
             case CaptureMode.Edit:
                 Title = Heading.Text = "書き直す";
-                Sub.Text = "タイトルは置き換え、記法で書いたものだけ変わります";
+                Sub.Text = "タイトルと繰り返し（*）は置き換え、ほかは記法で書いたものだけ変わります";
                 Hint.Text = "1行で書いてください。期限・優先度・メモは下の欄で";
-                Input.Text = _initialLine = CaptureLine.Format(target!, service.FindGoal(target!.GoalId)?.Name);
+                Input.Text = _initialLine = CaptureLine.Format(target!, service.FindGoal(target!.GoalId)?.Name, service.RepeatOf(target!)?.Pattern);
                 Input.AcceptsReturn = false;
                 Input.MinHeight = 0; // 1行なので、下の欄に場所を譲る
                 SlotRow.Visibility = Visibility.Collapsed;
@@ -139,6 +139,8 @@ public partial class CaptureWindow : Window
                     ? new NameFixVm(x.Index, NameKind.Slot, null, $"「@{word}」は入れる先として読めません（{SlotLegend.Text.Replace("  ", " ", StringComparison.Ordinal)}）")
                     : new NameFixVm(x.Index, NameKind.Slot, label, $"入れる先「{label}」のことですか？"));
             }
+            foreach (var word in CaptureLine.UnknownRepeatWords(rawLines[x.Index]))
+                fixes.Add(new NameFixVm(x.Index, NameKind.Slot, null, $"「{word}」は繰り返しとして読めません（*毎日 *平日 *月水金 *毎月15日）"));
             var goalName = l.Goal ?? splitGoal;
             var goal = goalName is null ? null : _service.Data.Goals.Find(g => g.Name == goalName);
             var color = goal is null ? nextColor : GoalPalette.Of(_service, goal.Id);
@@ -154,6 +156,7 @@ public partial class CaptureWindow : Window
                 ChipForeground = GoalPalette.Brush(color),
                 ChipBackground = GoalPalette.Tint(color),
                 HasProject = l.Project is not null,
+                RepeatText = l.Repeat is { } rp ? "↻ " + rp.Label : "",
                 ProjectText = "#" + l.Project + (l.Activity is null ? "" : "/" + l.Activity),
                 Error = l.Problem switch
                 {

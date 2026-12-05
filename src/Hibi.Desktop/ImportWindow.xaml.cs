@@ -79,6 +79,7 @@ public partial class ImportWindow : Window
         var parts = new List<string> { $"→ {PlanSlots.LabelOf(line.Slot ?? PlanSlot.Today)}", Estimate.Format(line.EstimateMinutes ?? Estimate.Default) };
         if (line.Goal is { } g) parts.Add($">{g}");
         if (line.Project is { } p) parts.Add(line.Activity is { } a ? $"#{p}/{a}" : $"#{p}");
+        if (line.Repeat is { } r) parts.Add("↻ " + r.Label);
         return string.Join("  ", parts);
     }
 

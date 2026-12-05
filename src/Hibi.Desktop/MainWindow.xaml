@@ -44,6 +44,8 @@
                         </Border>
                         <TextBlock x:Name="Due" Text="{Binding DueText}" ToolTip="{Binding DueTip}" Foreground="{StaticResource Muted}" FontSize="12"
                                    VerticalAlignment="Center" Margin="0,0,6,0" Visibility="{Binding HasDue, Converter={StaticResource Visible}}" />
+                        <TextBlock Text="{Binding RepeatText}" ToolTip="繰り返し（書き直す画面の * で変える・消すと止まる）" Foreground="{StaticResource Muted}" FontSize="12"
+                                   VerticalAlignment="Center" Margin="0,0,6,0" Visibility="{Binding HasRepeat, Converter={StaticResource Visible}}" />
                         <Path Data="{StaticResource IconMemo}" Style="{StaticResource LineIcon}" Stroke="{StaticResource Faint}" Width="12" Height="12"
                               VerticalAlignment="Center" ToolTip="メモあり（選ぶと出る）" Visibility="{Binding HasMemo, Converter={StaticResource Visible}}" />
                     </WrapPanel>

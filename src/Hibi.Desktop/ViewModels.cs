@@ -104,6 +104,10 @@ public sealed class TaskRowVm(TaskItem task) : Observable
     public bool HasDue => DueText.Length > 0;
     public string DueTip { get; init; } = "";
 
+    /// <summary>繰り返しの印（<c>↻ 毎日</c>）。完了したタスクには出さない。</summary>
+    public string RepeatText { get; init; } = "";
+    public bool HasRepeat => RepeatText.Length > 0;
+
     /// <summary>期限切れ（朱で出す）。</summary>
     public bool IsOverdue { get; init; }
 
@@ -156,6 +160,7 @@ public sealed class TaskRowVm(TaskItem task) : Observable
             DueTip = due is { } dt ? $"期限 {dt:yyyy-MM-dd}" + (overdue ? "（過ぎています）" : "") : "",
             IsOverdue = overdue,
             IsDueSoon = !overdue && due is { } ds && ds.DayNumber - today.DayNumber <= 1,
+            RepeatText = !task.IsCompleted && service.RepeatOf(task) is { } rp ? "↻ " + rp.Pattern.Label : "",
             HasGoal = goal is not null,
             GoalName = goal?.Name ?? "",
             ChipForeground = goal is null ? null : GoalPalette.Brush(color),
@@ -221,6 +226,8 @@ public sealed class PreviewVm
     public Brush? ChipBackground { get; init; }
     public bool HasProject { get; init; }
     public string ProjectText { get; init; } = "";
+    public string RepeatText { get; init; } = "";
+    public bool HasRepeat => RepeatText.Length > 0;
     public string Error { get; init; } = "";
     public bool HasError => Error.Length > 0;
     public IReadOnlyList<NameFixVm> Fixes { get; init; } = [];

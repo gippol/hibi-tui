@@ -121,6 +121,7 @@ public sealed partial class TaskService
 
     /// <summary>
     /// 一行記法で書き直す。タイトルは置き換え、見積もり・まとまり・プロジェクト・区切りは書いたものだけ変える。
+    /// 繰り返しはタイトルと同じく置き換える（書かなければ止める）。
     /// <paramref name="details"/> を渡すと、メモ・期限・優先度もそれで置き換える（空白だけのメモ・null の期限は「なし」）。
     /// </summary>
     public void Update(Guid id, CaptureLine.Result line, TaskDetails? details = null)
@@ -133,6 +134,7 @@ public sealed partial class TaskService
         if (line.Project is { } p) (task.Project, task.Activity) = (p, line.Activity);
         if (line.Slot is { } s && s != task.Slot) (task.Slot, task.Order) = (s, NextOrder());
         if (details is not null) (task.Memo, task.Due, task.Priority) = (Normalize(details.Memo), details.Due, details.Priority);
+        SetRepeatCore(task, line.Repeat);
         task.UpdatedAt = Now;
         OnChanged();
     }
@@ -215,6 +217,9 @@ public sealed partial class TaskService
         RequireValid(parts);
         var task = Get(id);
         if (task.IsCompleted) throw new InvalidOperationException("完了したタスクは分けられません。");
+        // 分けても繰り返しは元のタスクの中身のまま残り、次の繰り返しの日に元のタスクがまた出てしまう
+        if (RepeatOf(task) is not null)
+            throw new InvalidOperationException("繰り返しのタスクは分けられません。書き直す（E）で * を消してから分けてください。");
         // ここから先は失敗しない（名前の確かめは RequireValid で済んでいる）
 
         var goalId = task.GoalId ?? FindOrAddGoal(task.Title).Id;
@@ -313,7 +318,7 @@ public sealed partial class TaskService
     private TaskItem NewTask(CaptureLine.Result line, PlanSlot slot, Guid? goalId, TaskItem? parent, int order)
     {
         var project = line.Project ?? parent?.Project;
-        return new TaskItem
+        var task = new TaskItem
         {
             Title = line.Title,
             EstimateMinutes = line.EstimateMinutes ?? Estimate.Default,
@@ -324,5 +329,7 @@ public sealed partial class TaskService
             Order = order,
             CreatedAt = Now,
         };
+        if (line.Repeat is { } repeat) SetRepeatCore(task, repeat);
+        return task;
     }
 }
