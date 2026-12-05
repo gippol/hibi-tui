@@ -62,7 +62,7 @@ public partial class NotesWindow : Window
         // 日本語入力の変換中の Esc / Enter は変換に使うので、ここでは受けない（e.Key が ImeProcessed になる）
         if (e.Key == Key.Escape)
             DialogResult = false;
-        else if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        else if (e.Key == Key.Enter && KeyRead.Ctrl)
             Commit();
         else
             return;

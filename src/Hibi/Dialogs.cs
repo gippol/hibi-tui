@@ -685,9 +685,9 @@ internal static class Dialogs
                 var title = TitleWithProject(t);
                 var done = t.CompletedAt is { } c && view.Calendar.DayOf(c) == day ? "完了 " : "";
                 var slots = ReportGenerator.TimeSlots(view.LogsIn(t, day, day));
-                workedRows.Add($"{done}{title} — {DurationFormat.Short(view.DurationOn(t, day))}{(slots.Length > 0 ? $"（{slots}）" : "")}");
+                workedRows.Add($"{done}{title} — {DurationFormat.Compact(view.DurationOn(t, day))}{(slots.Length > 0 ? $"（{slots}）" : "")}");
             }
-            workedLabel.Text = $"その日の作業（稼働合計 {DurationFormat.Short(view.TotalDurationOn(day))}）";
+            workedLabel.Text = $"その日の作業（稼働合計 {DurationFormat.Compact(view.TotalDurationOn(day))}）";
             if (worked.Count > 0) workedList.Value = Math.Clamp(selected ?? 0, 0, worked.Count - 1);
             workedList.SetNeedsDraw();
         }

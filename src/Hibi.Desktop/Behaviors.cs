@@ -56,6 +56,13 @@ internal static class KeyRead
         _ => -1,
     };
 
+    /// <summary>Ctrl・Alt・Windows のどれかを押している（キー1つの操作に当てない）。</summary>
+    public static bool HasCommandModifier => (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) != 0;
+
+    public static bool Shift => (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+
+    public static bool Ctrl => (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+
     public static bool IsPlus(Key k) => k is Key.OemPlus or Key.Add;
 
     public static bool IsMinus(Key k) => k is Key.OemMinus or Key.Subtract;

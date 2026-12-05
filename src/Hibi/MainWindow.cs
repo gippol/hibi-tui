@@ -384,7 +384,7 @@ internal sealed class MainWindow : Window
             $"状態: {state}\n" +
             $"優先度: {Dialogs.PriorityLabel(t.Priority)}  期限: {due}\n" +
             $"最後に触った日: {BusinessDayCalendar.Key(last)}（{(ago <= 0 ? "今日" : $"{ago}日前")}）\n" +
-            $"今日: {DurationFormat.Short(_service.DurationOn(t, _shownDay))} / 累計: {DurationFormat.Short(_service.TotalDuration(t))}\n" +
+            $"今日: {DurationFormat.Compact(_service.DurationOn(t, _shownDay))} / 累計: {DurationFormat.Compact(_service.TotalDuration(t))}\n" +
             $"\nメモ{MemoHint(t.Memo)}:";
         SetMemo(t.Id, t.Memo ?? "-");
     }
@@ -996,7 +996,7 @@ internal sealed class MainWindow : Window
         if (elapsed < _config.ForgottenTimerWarning) return;
 
         var stop = Dialogs.Confirm(_app, "止め忘れていませんか？",
-            $"「{r.Task.Title}」のタイマーが {DurationFormat.Short(elapsed)} 動いています。\n" +
+            $"「{r.Task.Title}」のタイマーが {DurationFormat.Compact(elapsed)} 動いています。\n" +
             $"開始: {r.Log.Start:yyyy-MM-dd HH:mm}",
             "終了時刻を入れて止める", "続ける");
         if (!stop) return;

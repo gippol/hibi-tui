@@ -33,8 +33,8 @@ public static class ReportGenerator
             .ToList();
 
         var sb = new StringBuilder();
-        sb.Append($"# 日報 {BusinessDayCalendar.Key(day)}（{BusinessDayCalendar.JaWeekday(day)}）\n\n");
-        sb.Append($"稼働合計: {DurationFormat.Short(total)}\n\n");
+        sb.Append(CultureInfo.InvariantCulture, $"# 日報 {BusinessDayCalendar.Key(day)}（{BusinessDayCalendar.JaWeekday(day)}）\n\n");
+        sb.Append(CultureInfo.InvariantCulture, $"稼働合計: {DurationFormat.Compact(total)}\n\n");
 
         // 累計はその日まで（今日の日報なら全期間と同じ）
         TimeSpan UpToDay(TaskItem t) => service.DurationIn(t, DateOnly.MinValue, day);
@@ -53,7 +53,7 @@ public static class ReportGenerator
 
         sb.Append("\n## 明日の予定\n");
         if (tomorrow.Count == 0) sb.Append(None).Append('\n');
-        foreach (var t in tomorrow) sb.Append($"- {t.Title}\n");
+        foreach (var t in tomorrow) sb.Append(CultureInfo.InvariantCulture, $"- {t.Title}\n");
 
         AppendText(sb, NoteHeading, record?.Note);
 
@@ -116,21 +116,21 @@ public static class ReportGenerator
             .ToList();
 
         var sb = new StringBuilder();
-        sb.Append($"# {kind} {period.Name}\n\n");
-        sb.Append($"期間: {Day(from, full: true)} 〜 {Day(to, full: true)}\n");
-        sb.Append($"稼働合計: {DurationFormat.Short(total)}（稼働 {byDay.Count}日）\n\n");
+        sb.Append(CultureInfo.InvariantCulture, $"# {kind} {period.Name}\n\n");
+        sb.Append(CultureInfo.InvariantCulture, $"期間: {Day(from, full: true)} 〜 {Day(to, full: true)}\n");
+        sb.Append(CultureInfo.InvariantCulture, $"稼働合計: {DurationFormat.Compact(total)}（稼働 {byDay.Count}日）\n\n");
 
         sb.Append("## プロジェクト別\n");
         if (byProject.Count == 0) sb.Append(None).Append('\n');
         foreach (var key in OrderProjects(byProject.Keys.Select(k => k.Length == 0 ? null : k)))
         {
-            sb.Append($"- {key ?? NoProject} — {DurationFormat.Short(byProject[key ?? ""])}\n");
+            sb.Append(CultureInfo.InvariantCulture, $"- {key ?? NoProject} — {DurationFormat.Compact(byProject[key ?? ""])}\n");
             // 作業分類の内訳は、そのプロジェクトに作業分類のある作業があったときだけ
             if (key is null) continue;
             var activities = byActivity.Keys.Where(k => k.Project == key).Select(k => k.Activity).ToList();
             if (activities.All(s => s is null)) continue;
             foreach (var activity in OrderActivities(activities))
-                sb.Append($"  - {activity ?? NoActivity} — {DurationFormat.Short(byActivity[(key, activity)])}\n");
+                sb.Append(CultureInfo.InvariantCulture, $"  - {activity ?? NoActivity} — {DurationFormat.Compact(byActivity[(key, activity)])}\n");
         }
 
         // 作業分類別: 期間に作業分類のある作業がなければ欄ごと出さない（作業分類を使っていない人には要らない）
@@ -138,7 +138,7 @@ public static class ReportGenerator
         {
             sb.Append("\n## 作業分類別\n");
             foreach (var key in OrderActivities(byActivityOnly.Keys.Select(k => k.Length == 0 ? null : k)))
-                sb.Append($"- {key ?? NoActivity} — {DurationFormat.Short(byActivityOnly[key ?? ""])}\n");
+                sb.Append(CultureInfo.InvariantCulture, $"- {key ?? NoActivity} — {DurationFormat.Compact(byActivityOnly[key ?? ""])}\n");
         }
 
         sb.Append("\n## 完了\n");
@@ -152,7 +152,7 @@ public static class ReportGenerator
         sb.Append("\n## 日別\n");
         if (byDay.Count == 0) sb.Append(None).Append('\n');
         foreach (var (day, d) in byDay)
-            sb.Append($"- {Day(day, full: false)} — {DurationFormat.Short(d)}\n");
+            sb.Append(CultureInfo.InvariantCulture, $"- {Day(day, full: false)} — {DurationFormat.Compact(d)}\n");
 
         AppendDailyTexts(sb, ProblemHeading, days, r => r.Problem);
         AppendDailyTexts(sb, TryHeading, days, r => r.Try);
@@ -167,7 +167,7 @@ public static class ReportGenerator
     private static void AppendText(StringBuilder sb, string heading, string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
-        sb.Append($"\n## {heading}\n");
+        sb.Append(CultureInfo.InvariantCulture, $"\n## {heading}\n");
         sb.Append(text.ReplaceLineEndings("\n")).Append('\n');
     }
 
@@ -177,11 +177,11 @@ public static class ReportGenerator
     {
         var written = days.Where(x => !string.IsNullOrWhiteSpace(text(x.Record))).ToList();
         if (written.Count == 0) return;
-        sb.Append($"\n## {heading}\n");
+        sb.Append(CultureInfo.InvariantCulture, $"\n## {heading}\n");
         for (var i = 0; i < written.Count; i++)
         {
             if (i > 0) sb.Append('\n');
-            sb.Append($"### {Day(written[i].Day, full: false)}\n");
+            sb.Append(CultureInfo.InvariantCulture, $"### {Day(written[i].Day, full: false)}\n");
             sb.Append(text(written[i].Record)!.ReplaceLineEndings("\n")).Append('\n');
         }
     }
@@ -224,7 +224,7 @@ public static class ReportGenerator
         var groups = tasks.ToLookup(t => t.Project);
         foreach (var project in OrderProjects(groups.Select(g => g.Key)))
         {
-            sb.Append($"### {project ?? NoProject}\n");
+            sb.Append(CultureInfo.InvariantCulture, $"### {project ?? NoProject}\n");
             var inProject = groups[project].ToList();
             // 作業分類のあるタスクがなければ、今までどおりプロジェクトの下にそのまま並べる
             if (inProject.All(t => t.Activity is null))
@@ -235,12 +235,12 @@ public static class ReportGenerator
             var activities = inProject.ToLookup(t => t.Activity);
             foreach (var activity in OrderActivities(activities.Select(g => g.Key)))
             {
-                sb.Append($"#### {activity ?? NoActivity}\n");
+                sb.Append(CultureInfo.InvariantCulture, $"#### {activity ?? NoActivity}\n");
                 foreach (var t in activities[activity]) AppendLine(t);
             }
         }
 
         void AppendLine(TaskItem t) =>
-            sb.Append($"- {t.Title} — {DurationFormat.Short(duration(t))}（累計 {DurationFormat.Short(cumulative(t))}）{suffix?.Invoke(t)}\n");
+            sb.Append(CultureInfo.InvariantCulture, $"- {t.Title} — {DurationFormat.Compact(duration(t))}（累計 {DurationFormat.Compact(cumulative(t))}）{suffix?.Invoke(t)}\n");
     }
 }

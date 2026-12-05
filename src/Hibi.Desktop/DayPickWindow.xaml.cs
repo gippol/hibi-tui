@@ -74,7 +74,7 @@ public partial class DayPickWindow : Window
         Worked.Foreground = (System.Windows.Media.Brush)FindResource(tasks.Count > 0 ? "Text" : "Faint");
         if (tasks.Count == 0) return "作業: 記録なし";
         var total = tasks.Aggregate(TimeSpan.Zero, (sum, t) => sum + view.DurationIn(t, day, day));
-        return $"作業: {DurationFormat.Short(total)}（{tasks.Count}件）";
+        return $"作業: {DurationFormat.Compact(total)}（{tasks.Count}件）";
     }
 
     private void Commit()

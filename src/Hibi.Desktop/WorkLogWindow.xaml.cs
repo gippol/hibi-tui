@@ -157,7 +157,7 @@ public partial class WorkLogWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        var ctrl = KeyRead.Ctrl;
         switch (e.Key)
         {
             case Key.Escape:

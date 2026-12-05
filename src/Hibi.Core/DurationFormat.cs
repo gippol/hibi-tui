@@ -3,7 +3,7 @@ namespace Hibi.Core;
 public static class DurationFormat
 {
     /// <summary>`1h30m` 形式。分未満は切り捨て。</summary>
-    public static string Short(TimeSpan d)
+    public static string Compact(TimeSpan d)
     {
         if (d < TimeSpan.Zero) d = TimeSpan.Zero;
         var totalMinutes = (long)d.TotalMinutes;
