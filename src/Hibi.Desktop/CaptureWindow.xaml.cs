@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -26,6 +27,7 @@ public partial class CaptureWindow : Window
     private List<SuggestVm> _suggestions = [];
     private int _suggestIndex;
     private bool _suggestDismissed;
+    private bool _applyingSuggest;
 
     // 書き直すときの期限・優先度・メモ
     private static readonly TaskPriority[] Priorities = [TaskPriority.High, TaskPriority.Normal, TaskPriority.Low];
@@ -69,7 +71,7 @@ public partial class CaptureWindow : Window
                 UpdatePriorityButtons();
                 DueInput.Text = _initialDue = target.Due is { } due ? DueText.ToInput(due, service.Today) : "";
                 UpdateDue();
-                MemoInput.Text = target.Memo ?? "";
+                MemoInput.Text = NormalizeNewlines(target.Memo ?? "");
                 InputMethod.SetPreferredImeState(MemoInput, InputMethodState.On);
                 InputMethod.SetPreferredImeState(DueInput, InputMethodState.Off); // 12/8 のように数字で書くことが多い
                 Closing += OnClosingEdit;
@@ -137,7 +139,7 @@ public partial class CaptureWindow : Window
                 var label = keyword is null ? null : PlanSlots.All.First(s => s.Keywords.Contains(keyword)).Label;
                 fixes.Add(label is null
                     ? new NameFixVm(x.Index, NameKind.Slot, null, $"「@{word}」は入れる先として読めません（{SlotLegend.Text.Replace("  ", " ", StringComparison.Ordinal)}）")
-                    : new NameFixVm(x.Index, NameKind.Slot, label, $"入れる先「{label}」のことですか？"));
+                    : new NameFixVm(x.Index, NameKind.Slot, label, $"「@{word}」は入れる先「{label}」のことですか？", word));
             }
             foreach (var word in CaptureLine.UnknownRepeatWords(rawLines[x.Index]))
                 fixes.Add(new NameFixVm(x.Index, NameKind.Slot, null, $"「{word}」は繰り返しとして読めません（*毎日 *平日 *月水金 *毎月15日）"));
@@ -177,7 +179,15 @@ public partial class CaptureWindow : Window
             CaptureMode.Edit => "保存",
             _ => lines.Count > 0 ? $"{lines.Count} 件を追加" : "追加",
         };
-        Error.Visibility = Visibility.Collapsed;
+        if (_mode == CaptureMode.Edit && lines.Count > 1)
+        {
+            Error.Text = "書き直すときは 1 行で書いてください。";
+            Error.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            Error.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void Commit()
@@ -196,6 +206,11 @@ public partial class CaptureWindow : Window
             Committed?.Invoke(result);
             Close();
         }
+        catch (KeyNotFoundException)
+        {
+            Error.Text = "対象のタスクが見つかりません（すでに削除されています）。";
+            Error.Visibility = Visibility.Visible;
+        }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             Error.Text = ex.Message;
@@ -205,14 +220,18 @@ public partial class CaptureWindow : Window
 
     private TaskItem[] Edit(CaptureLine.Result line)
     {
-        _service.Update(_target!.Id, line, new TaskDetails(Memo(), _due, _priority));
+        if (_target!.IsCompleted) throw new InvalidOperationException("完了したタスクは書き直せません。");
+        _service.Update(_target.Id, line, new TaskDetails(Memo(), _due, _priority));
         return [_target];
     }
 
     // ---------- 期限・優先度・メモ（書き直すとき） ----------
 
+    /// <summary>改行コードを \n にそろえる。</summary>
+    private static string NormalizeNewlines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
+
     /// <summary>メモの欄の中身（改行は \n にそろえる）。</summary>
-    private string Memo() => MemoInput.Text.Replace("\r\n", "\n", StringComparison.Ordinal);
+    private string Memo() => NormalizeNewlines(MemoInput.Text);
 
     private void OnDueChanged(object sender, TextChangedEventArgs e) => UpdateDue();
 
@@ -252,7 +271,7 @@ public partial class CaptureWindow : Window
 
     private bool IsEdited =>
         Input.Text != _initialLine || DueInput.Text != _initialDue || _priority != _target!.Priority
-        || Memo() != (_target.Memo ?? "");
+        || Memo() != NormalizeNewlines(_target.Memo ?? "");
 
     /// <summary>アプリを終えるとき。書き変えていても聞かずに閉じる。</summary>
     internal void CloseWithoutAsking()
@@ -284,6 +303,7 @@ public partial class CaptureWindow : Window
 
     private void OnTextChanged(object sender, TextChangedEventArgs e)
     {
+        if (_applyingSuggest) return;
         _suggestDismissed = false;
         UpdatePreview();
         UpdateSuggest();
@@ -291,6 +311,7 @@ public partial class CaptureWindow : Window
 
     private void OnSelectionChanged(object sender, RoutedEventArgs e)
     {
+        if (_applyingSuggest) return;
         UpdateSuggest();
         // カーソルが離れた @言葉 を知らせるため
         if (IsLoaded) UpdatePreview();
@@ -371,8 +392,19 @@ public partial class CaptureWindow : Window
         if (_token is null) return;
         var (text, caret) = NameSuggest.Insert(Input.Text, _token, name);
         HideSuggest();
-        Input.Text = text;
-        Input.CaretIndex = caret;
+        _applyingSuggest = true;
+        try
+        {
+            Input.Text = text;
+            Input.CaretIndex = caret;
+        }
+        finally
+        {
+            _applyingSuggest = false;
+        }
+        // 確定直後に前方一致する別候補（例: App と AppWeb）でポップアップが開き直さないようにする
+        _suggestDismissed = true;
+        UpdatePreview();
         Input.Focus();
     }
 
@@ -394,11 +426,31 @@ public partial class CaptureWindow : Window
         if ((sender as FrameworkElement)?.DataContext is not NameFixVm { NewName: not null } fix) return;
         var lines = Input.Text.Split('\n');
         if (fix.LineIndex >= lines.Length) return;
-        lines[fix.LineIndex] = NameSuggest.ReplaceName(lines[fix.LineIndex], fix.Kind, fix.NewName!);
+        lines[fix.LineIndex] = fix.Kind == NameKind.Slot && fix.OldWord is { } oldWord
+            ? ReplaceUnknownSlot(lines[fix.LineIndex], oldWord, fix.NewName!)
+            : NameSuggest.ReplaceName(lines[fix.LineIndex], fix.Kind, fix.NewName!);
         Input.Text = string.Join('\n', lines);
         Input.CaretIndex = Input.Text.Length;
         Input.Focus();
     }
+
+    private static string ReplaceUnknownSlot(string line, string oldWord, string newLabel)
+    {
+        var parts = WhitespaceSplit().Split(line);
+        for (var i = parts.Length - 1; i >= 0; i--)
+        {
+            var w = parts[i];
+            if (w.Length > 1 && w[0] is '@' or '＠' && string.Equals(w[1..], oldWord, StringComparison.Ordinal))
+            {
+                parts[i] = "@" + newLabel;
+                return string.Concat(parts);
+            }
+        }
+        return line;
+    }
+
+    [GeneratedRegex(@"(\s+)")]
+    private static partial Regex WhitespaceSplit();
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {

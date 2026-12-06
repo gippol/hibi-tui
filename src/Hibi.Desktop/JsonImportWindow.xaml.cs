@@ -52,8 +52,8 @@ public partial class JsonImportWindow : Window
         }
     }
 
-    /// <summary>手でチェックを変えたタスクのタイトルと、変えたあとの状態（貼り直しても手で変えたとおりにする）。</summary>
-    private readonly Dictionary<string, bool> _toggled = new(StringComparer.Ordinal);
+    /// <summary>手でチェックを変えたタスクのキー（タイトルと何番目の出現か）と、変えたあとの状態（貼り直しても手で変えたとおりにする）。</summary>
+    private readonly Dictionary<(string Title, int Occurrence), bool> _toggled = [];
 
     /// <summary>
     /// 貼った文を読み直す。チェックは、読めて重なりのないものに付ける（手で変えたものはそのとおり）。
@@ -68,11 +68,15 @@ public partial class JsonImportWindow : Window
             var read = TaskJson.Read(Input.Text, _service.Today);
             _readError = read.Error;
             var seen = new HashSet<string>(StringComparer.Ordinal);
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var i in read.Items)
             {
                 var duplicate = i.IsValid && (_service.HasOpenTask(i.Line.Title) || !seen.Add(i.Line.Title));
-                var row = new JsonImportRowVm(i, Describe(i, duplicate), duplicate);
-                row.IsChecked = i.IsValid && (_toggled.TryGetValue(row.Title, out var on) ? on : !duplicate);
+                var title = i.Line.Title.Length > 0 ? i.Line.Title : "（タイトルなし）";
+                var occurrence = counts.GetValueOrDefault(title);
+                counts[title] = occurrence + 1;
+                var row = new JsonImportRowVm(i, occurrence, Describe(i, duplicate), duplicate);
+                row.IsChecked = i.IsValid && (_toggled.TryGetValue(row.ToggleKey, out var on) ? on : !duplicate);
                 _rows.Add(row);
             }
         }
@@ -150,7 +154,7 @@ public partial class JsonImportWindow : Window
     {
         if ((sender as FrameworkElement)?.DataContext is not JsonImportRowVm { IsValid: true } row) return;
         row.IsChecked = !row.IsChecked;
-        _toggled[row.Title] = row.IsChecked;
+        _toggled[row.ToggleKey] = row.IsChecked;
         Update();
     }
 
@@ -185,14 +189,17 @@ public sealed class JsonImportRowVm : Observable
 {
     private bool _isChecked;
 
-    internal JsonImportRowVm(TaskJson.Item item, string note, bool duplicate)
+    internal JsonImportRowVm(TaskJson.Item item, int occurrence, string note, bool duplicate)
     {
         Item = item;
+        Occurrence = occurrence;
         Note = note;
         NoteBrush = (Brush)Application.Current.FindResource(!item.IsValid || duplicate ? "Warn" : "Faint");
     }
 
     internal TaskJson.Item Item { get; }
+    internal int Occurrence { get; }
+    internal (string Title, int Occurrence) ToggleKey => (Title, Occurrence);
 
     public string Title => Item.Line.Title.Length > 0 ? Item.Line.Title : "（タイトルなし）";
 

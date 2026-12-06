@@ -17,7 +17,7 @@ public partial class MainWindow
     internal void EditWorkLogs(TaskItem task)
     {
         if (!task.IsCompleted) _selectedId = task.Id;
-        new WorkLogWindow(_service, task) { Owner = DialogOwner() }.ShowDialog();
+        ShowModal(new WorkLogWindow(_service, task) { Owner = DialogOwner() });
     }
 
     /// <summary>計測中のタスクなら止める時刻を、そうでなければ始めた時刻を聞く。</summary>
@@ -27,7 +27,21 @@ public partial class MainWindow
         else AskStartAt(task);
     }
 
-    private void Ask(TimeAsk ask) => new TimeAskWindow(ask, () => _service.Now) { Owner = DialogOwner() }.ShowDialog();
+    private void Ask(TimeAsk ask) => ShowModal(new TimeAskWindow(ask, () => _service.Now) { Owner = DialogOwner() });
+
+    /// <summary>
+    /// 時刻の入力は分単位なので、開始と同じ分（例: 14:15:10 開始に対して 14:15）が指定されたときは、
+    /// 同じ分の中で開始より後の時刻に補正する（1分未満のため記録は残らずタイマーだけ止まる）。
+    /// </summary>
+    internal static DateTimeOffset ResolveStopAt(DateTimeOffset at, DateTimeOffset start, DateTimeOffset now)
+    {
+        if (at <= start && now > start && SameMinute(at, start))
+            return SameMinute(now, start) ? now : start.AddTicks(1);
+        return at;
+    }
+
+    private static bool SameMinute(DateTimeOffset a, DateTimeOffset b) =>
+        a.UtcTicks / TimeSpan.TicksPerMinute == b.UtcTicks / TimeSpan.TicksPerMinute;
 
     /// <summary>時刻の入力欄に入れる形。今日なら時刻だけ。</summary>
     private static string TimeInput(DateTimeOffset at, DateTimeOffset now) =>
@@ -53,7 +67,9 @@ public partial class MainWindow
             "開始時刻",
             choices[0].Text,
             choices,
-            at => $"{at:M/d HH:mm} から計測する（{Ago(at, _service.Now)}）",
+            (at, currentNow) => at > currentNow
+                ? new TimePreview("未来の時刻は指定できません", IsError: true)
+                : new TimePreview($"{at:M/d HH:mm} から計測する（{Ago(at, currentNow)}）"),
             at => _service.StartAt(task.Id, at),
             "この時刻から開始"));
     }
@@ -76,8 +92,18 @@ public partial class MainWindow
             "終了時刻",
             TimeInput(forgotten && byEstimate < now ? byEstimate : now, now),
             choices,
-            at => at <= start ? "開始より前の時刻です" : $"{at:M/d HH:mm} で止める（計測 {Estimate.Format((int)(at - start).TotalMinutes)}）",
-            at => _service.StopAt(at),
+            (at, currentNow) =>
+            {
+                var stopAt = ResolveStopAt(at, start, currentNow);
+                if (stopAt > currentNow) return new TimePreview("未来の時刻は指定できません", IsError: true);
+                if (stopAt <= start) return new TimePreview("開始より前の時刻です", IsError: true);
+                var duration = stopAt - start;
+                var detail = duration < TaskService.MinimumWorkLog
+                    ? "1分未満のため記録は残りません"
+                    : $"計測 {Estimate.Format((int)duration.TotalMinutes)}";
+                return new TimePreview($"{stopAt:M/d HH:mm} で止める（{detail}）");
+            },
+            at => _service.StopAt(ResolveStopAt(at, start, _service.Now)),
             "この時刻で止める",
             forgotten ? "このまま続ける" : "キャンセル"));
     }

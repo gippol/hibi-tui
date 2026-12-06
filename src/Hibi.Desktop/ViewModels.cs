@@ -238,9 +238,9 @@ public sealed class PreviewVm
 
 /// <summary>
 /// 書き違いらしい名前の直し方（<see cref="LineIndex"/> 行目の名前を <see cref="NewName"/> に）。
-/// NewName が null なら知らせるだけで、直す候補はない。
+/// NewName が null なら知らせるだけで、直す候補はない。<see cref="OldWord"/> は置き換える対象の語（不明な @言葉 用）。
 /// </summary>
-public sealed record NameFixVm(int LineIndex, NameKind Kind, string? NewName, string Message)
+public sealed record NameFixVm(int LineIndex, NameKind Kind, string? NewName, string Message, string? OldWord = null)
 {
     public bool CanFix => NewName is not null;
 }
@@ -288,6 +288,15 @@ public sealed class WorkLogRowVm : Observable
     private bool _focusMe;
 
     public event Action? Edited;
+
+    /// <summary>開いたときにあった元の記録（新しく足した行は null）。</summary>
+    internal WorkLog? Original { get; init; }
+
+    /// <summary>開いたときの3つの欄の文字。変わっていなければ <see cref="Original"/> をそのまま使う。</summary>
+    internal (string Date, string Start, string End) Initial { get; init; }
+
+    internal bool IsUntouched =>
+        Original is not null && _date == Initial.Date && _start == Initial.Start && _end == Initial.End;
 
     public string Date { get => _date; set => Edit(ref _date, value); }
     public string Start { get => _start; set => Edit(ref _start, value); }

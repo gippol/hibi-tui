@@ -61,6 +61,7 @@
 
         <Border x:Name="PreviewBox" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="1"
                 Padding="8" Margin="0,10,0,0" Visibility="Collapsed">
+            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <ItemsControl x:Name="Preview" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type local:PreviewVm}">
@@ -100,6 +101,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </ScrollViewer>
         </Border>
 
         <!-- 書き直すときだけ: 期限・優先度・メモ（一行記法では書かないもの） -->

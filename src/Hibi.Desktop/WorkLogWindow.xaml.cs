@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Hibi.Core;
 
 namespace Hibi.Desktop;
@@ -12,6 +13,8 @@ public partial class WorkLogWindow : Window
     private readonly TaskService _service;
     private readonly TaskItem _task;
     private readonly ObservableCollection<WorkLogRowVm> _rows = [];
+    private readonly DispatcherTimer _clockTimer;
+    private long _lastMinute;
     private List<WorkLog>? _logs;
 
     internal WorkLogWindow(TaskService service, TaskItem task)
@@ -21,8 +24,16 @@ public partial class WorkLogWindow : Window
         InitializeComponent();
 
         TaskTitle.Text = task.Title;
-        foreach (var l in task.WorkLogs.OrderBy(l => l.Start)) AddRow(WorkLogRow.Format(l));
+        foreach (var l in task.WorkLogs.OrderBy(l => l.Start)) AddRow(WorkLogRow.Format(l), original: l);
         Rows.ItemsSource = _rows;
+
+        _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _clockTimer.Tick += (_, _) =>
+        {
+            var minute = _service.Now.UtcTicks / TimeSpan.TicksPerMinute;
+            if (minute == _lastMinute) return;
+            Validate();
+        };
 
         SourceInitialized += (_, _) => NativeMethods.UsePaperTitleBar(this);
         Loaded += (_, _) =>
@@ -30,14 +41,16 @@ public partial class WorkLogWindow : Window
             if (_rows.Count == 0) AddNew();
             else _rows[^1].FocusMe = true;
             Validate();
+            _clockTimer.Start();
         };
+        Closed += (_, _) => _clockTimer.Stop();
     }
 
     private static TimeSpan LocalOffset(DateTime t) => TimeZoneInfo.Local.GetUtcOffset(t);
 
-    private void AddRow((string Date, string Start, string End) v, bool focus = false)
+    private void AddRow((string Date, string Start, string End) v, bool focus = false, WorkLog? original = null)
     {
-        var row = new WorkLogRowVm { Date = v.Date, Start = v.Start, End = v.End };
+        var row = new WorkLogRowVm { Date = v.Date, Start = v.Start, End = v.End, Original = original, Initial = v };
         row.Edited += Validate;
         _rows.Add(row);
         if (focus) row.FocusMe = true;
@@ -67,6 +80,11 @@ public partial class WorkLogWindow : Window
         var now = _service.Now;
         foreach (var row in _rows)
         {
+            if (row.IsUntouched)
+            {
+                yield return row.Original!;
+                continue;
+            }
             WorkLog? l = null;
             try
             {
@@ -83,6 +101,7 @@ public partial class WorkLogWindow : Window
     {
         if (!IsLoaded) return;
         var now = _service.Now;
+        _lastMinute = now.UtcTicks / TimeSpan.TicksPerMinute;
         var logs = new List<WorkLog>();
         var ok = true;
         var total = TimeSpan.Zero;
@@ -92,8 +111,10 @@ public partial class WorkLogWindow : Window
         {
             try
             {
-                var l = WorkLogRow.Parse(row.Date, row.Start, row.End, now, LocalOffset);
-                var problem = l.Start > now || l.End > now ? "未来の時刻です"
+                // 触っていない元の記録は秒・オフセット付きのまま残し、未来時刻・同一分の検証はしない（ReplaceWorkLogs と同じ）
+                var untouched = row.IsUntouched;
+                var l = untouched ? row.Original! : WorkLogRow.Parse(row.Date, row.Start, row.End, now, LocalOffset);
+                var problem = !untouched && (l.Start > now || l.End > now) ? "未来の時刻です"
                     : l.End is null && _task.IsCompleted ? "完了したタスクです。終了時刻を入れてください"
                     : l.End is null && openRows > 1 ? "計測中（終了が空）は1つまでです"
                     : l.End is null && _service.Running is { } r && r.Task != _task ? $"「{r.Task.Title}」が計測中です。終了時刻を入れてください"
@@ -142,6 +163,7 @@ public partial class WorkLogWindow : Window
 
     private void Save()
     {
+        Validate();
         if (_logs is null) return;
         try
         {

@@ -21,9 +21,9 @@ public partial class NotesWindow : Window
         Heading.Text = heading;
         Sub.Text = sub;
         Ok.Content = okLabel;
-        Problem.Text = notes.Problem ?? "";
-        Try.Text = notes.Try ?? "";
-        Note.Text = notes.Note ?? "";
+        Problem.Text = NormalizeNewlines(notes.Problem ?? "");
+        Try.Text = NormalizeNewlines(notes.Try ?? "");
+        Note.Text = NormalizeNewlines(notes.Note ?? "");
         foreach (var box in new[] { Problem, Try, Note })
             InputMethod.SetPreferredImeState(box, InputMethodState.On);
 
@@ -39,14 +39,18 @@ public partial class NotesWindow : Window
         };
     }
 
+    private static string NormalizeNewlines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
+
     private void Commit()
     {
-        Result = new DayNotes(Problem.Text, Try.Text, Note.Text);
+        Result = new DayNotes(NormalizeNewlines(Problem.Text), NormalizeNewlines(Try.Text), NormalizeNewlines(Note.Text));
         DialogResult = true;
     }
 
     private bool IsEdited =>
-        Problem.Text != (_initial.Problem ?? "") || Try.Text != (_initial.Try ?? "") || Note.Text != (_initial.Note ?? "");
+        NormalizeNewlines(Problem.Text) != NormalizeNewlines(_initial.Problem ?? "")
+        || NormalizeNewlines(Try.Text) != NormalizeNewlines(_initial.Try ?? "")
+        || NormalizeNewlines(Note.Text) != NormalizeNewlines(_initial.Note ?? "");
 
     /// <summary>決めずに閉じるとき（Esc・キャンセル・×）、書き変えていたら捨ててよいか聞く。</summary>
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)

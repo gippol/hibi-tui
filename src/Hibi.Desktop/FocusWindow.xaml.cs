@@ -76,7 +76,11 @@ public partial class FocusWindow : Window
     /// <summary>時間の表示だけを出し直す。</summary>
     internal void Tick()
     {
-        if (Service.FocusTask() is not { } task) return;
+        if (Service.FocusTask() is not { } task)
+        {
+            Title = "hibi フォーカス";
+            return;
+        }
         var running = task.IsRunning;
         var spent = Service.TotalDuration(task);
         var estimate = task.EstimateMinutes is { } m ? TimeSpan.FromMinutes(m) : (TimeSpan?)null;

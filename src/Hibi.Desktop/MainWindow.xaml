@@ -366,46 +366,52 @@
         <!-- 付け替え（M / P） -->
         <Grid x:Name="Picker" Background="{StaticResource Backdrop}" Visibility="Collapsed" MouseLeftButtonDown="OnPickerBackdrop">
             <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Ink}" BorderThickness="1,4,1,1"
-                    Width="520" VerticalAlignment="Top" Margin="0,110,0,0" Padding="20,18">
-                <StackPanel>
-                    <TextBlock x:Name="PickerTitle" FontSize="17" FontWeight="Bold" />
-                    <TextBlock x:Name="PickerTask" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,4,0,12" TextTrimming="CharacterEllipsis" />
-                    <TextBox x:Name="PickerInput" Style="{StaticResource Input}" InputMethod.IsInputMethodEnabled="True"
-                             TextChanged="OnPickerTextChanged" />
-                    <TextBlock x:Name="PickerHint" FontSize="12" Foreground="{StaticResource Faint}" Margin="2,6,0,8" />
-                    <ItemsControl x:Name="PickerList" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type local:PickerItemVm}">
-                                <Border x:Name="Item" Padding="12,8" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Cursor="Hand"
-                                        MouseLeftButtonDown="OnPickerItemClick">
-                                    <DockPanel>
-                                        <TextBlock x:Name="Detail" DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource Muted}"
-                                                   Margin="16,0,0,0" VerticalAlignment="Center" />
-                                        <Rectangle Style="{StaticResource Mark}" Fill="{Binding Color}" Margin="0,0,10,0" VerticalAlignment="Center"
-                                                 Visibility="{Binding HasColor, Converter={StaticResource Visible}}" />
-                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                    </DockPanel>
-                                </Border>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                        <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />
-                                        <Setter TargetName="Item" Property="BorderBrush" Value="{StaticResource Ink}" />
-                                    </DataTrigger>
-                                    <Trigger SourceName="Item" Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />
-                                    </Trigger>
-                                    <DataTrigger Binding="{Binding IsWarn}" Value="True">
-                                        <Setter TargetName="Detail" Property="Foreground" Value="{StaticResource Warn}" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock x:Name="PickerEmpty" Text="候補がありません" FontSize="13" Foreground="{StaticResource Faint}" Margin="12,8" Visibility="Collapsed" />
-                    <TextBlock FontSize="11" Foreground="{StaticResource Faint}" Margin="2,10,0,0">
+                    Width="520" VerticalAlignment="Top" Margin="0,72,0,32" Padding="20,18">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock x:Name="PickerTitle" FontSize="17" FontWeight="Bold" />
+                        <TextBlock x:Name="PickerTask" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,4,0,12" TextTrimming="CharacterEllipsis" />
+                        <TextBox x:Name="PickerInput" Style="{StaticResource Input}" InputMethod.IsInputMethodEnabled="True"
+                                 TextChanged="OnPickerTextChanged" />
+                        <TextBlock x:Name="PickerHint" FontSize="12" Foreground="{StaticResource Faint}" Margin="2,6,0,8" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Bottom" FontSize="11" Foreground="{StaticResource Faint}" Margin="2,10,0,0">
                         <Run Text="↑↓" FontFamily="{StaticResource MonoFont}" /> 選ぶ  <Run Text="Enter" FontFamily="{StaticResource MonoFont}" /> 決める  <Run Text="Esc" FontFamily="{StaticResource MonoFont}" /> やめる
                     </TextBlock>
-                </StackPanel>
+                    <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel>
+                            <ItemsControl x:Name="PickerList" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:PickerItemVm}">
+                                        <Border x:Name="Item" Padding="12,8" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Cursor="Hand"
+                                                MouseLeftButtonDown="OnPickerItemClick" local:Behaviors.BringIntoViewWhen="{Binding IsSelected}">
+                                            <DockPanel>
+                                                <TextBlock x:Name="Detail" DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource Muted}"
+                                                           Margin="16,0,0,0" VerticalAlignment="Center" />
+                                                <Rectangle Style="{StaticResource Mark}" Fill="{Binding Color}" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                         Visibility="{Binding HasColor, Converter={StaticResource Visible}}" />
+                                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />
+                                                <Setter TargetName="Item" Property="BorderBrush" Value="{StaticResource Ink}" />
+                                            </DataTrigger>
+                                            <Trigger SourceName="Item" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Item" Property="Background" Value="{StaticResource Hover}" />
+                                            </Trigger>
+                                            <DataTrigger Binding="{Binding IsWarn}" Value="True">
+                                                <Setter TargetName="Detail" Property="Foreground" Value="{StaticResource Warn}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="PickerEmpty" Text="候補がありません" FontSize="13" Foreground="{StaticResource Faint}" Margin="12,8" Visibility="Collapsed" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
             </Border>
         </Grid>
 

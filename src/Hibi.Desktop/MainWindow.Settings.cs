@@ -11,7 +11,7 @@ public partial class MainWindow
     {
         var shown = _config.Clone();
         shown.DataDirectory = _savedDataDirectory;
-        new SettingsWindow(shown, _configPath, (edited, owner) => ApplySettings(shown, edited, owner)) { Owner = DialogOwner() }.ShowDialog();
+        ShowModal(new SettingsWindow(shown, _configPath, (edited, owner) => ApplySettings(shown, edited, owner)) { Owner = DialogOwner() });
     }
 
     /// <summary>確かめた設定を保存して、すぐ効くものは効かせる。保存しなかったら false（窓を閉じない）。</summary>

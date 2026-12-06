@@ -23,9 +23,12 @@ public partial class PeriodReportWindow : Window
     /// <summary>書き出したときに見渡す画面に出す知らせ。</summary>
     internal string? Message { get; private set; }
 
+    /// <summary>さかのぼれるのはここまで（← を押し続けても日付の範囲を出ないように）。</summary>
+    private static readonly DateOnly Earliest = new(2000, 1, 1);
+
     private readonly Func<DateOnly, TaskService> _viewFrom;
-    // 窓を開いている間はデータが変わらないので、読み足したアーカイブは使い回す（←→ のたびに読み直さない）
-    private readonly Dictionary<DateOnly, TaskService> _views = [];
+    // 窓を開いている間はデータが変わらないので、読み足したアーカイブは年ごとに使い回す（←→ のたびに読み直さない）
+    private readonly Dictionary<int, TaskService> _views = [];
     private readonly string _reportDirectory;
     private readonly DateOnly _today;
     private PeriodKind _kind;
@@ -63,14 +66,15 @@ public partial class PeriodReportWindow : Window
         var current = period.From <= _today && _today <= period.To ? (kind == PeriodKind.Week ? "今週" : "今月") : null;
         // ファイル名になる名前（週は ISO 週番号）も見せる
         Sub.Text = current is null ? period.Name : $"{period.Name}・{current}";
-        // この先の期間には何もないので進めない
+        // 範囲より前・この先の期間には進めない
+        Prev.IsEnabled = period.From > Earliest;
         Next.IsEnabled = period.To < _today;
         Ok.Content = $"{KindLabel}を書き出す";
 
         try
         {
-            if (!_views.TryGetValue(period.From, out var view))
-                _views[period.From] = view = _viewFrom(period.From);
+            if (!_views.TryGetValue(period.From.Year, out var view))
+                _views[period.From.Year] = view = _viewFrom(new DateOnly(period.From.Year, 1, 1));
             _markdown = kind == PeriodKind.Week ? ReportGenerator.GenerateWeekly(view, day) : ReportGenerator.GenerateMonthly(view, day);
             Preview.Text = _markdown;
             HideError();
@@ -90,6 +94,7 @@ public partial class PeriodReportWindow : Window
 
     private void Move(int delta)
     {
+        if (delta < 0 && !Prev.IsEnabled) return;
         if (delta > 0 && !Next.IsEnabled) return;
         var period = Period;
         Display(_kind, delta < 0 ? period.From.AddDays(-1) : period.To.AddDays(1));
