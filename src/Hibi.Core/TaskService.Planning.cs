@@ -46,15 +46,33 @@ public sealed partial class TaskService
             .ToList();
     }
 
-    /// <summary>補う候補のまとまりの名前。今動いているまとまり（作った順）、ほかは最近触った順。</summary>
-    public IReadOnlyList<string> GoalNamesForSuggest()
+    /// <summary>まとまりに属するタスク・繰り返しの件数（未完了・完了・繰り返し設定）。</summary>
+    public (int Open, int Done, int Repeats) GoalSummary(Guid goalId)
+    {
+        int open = 0, done = 0;
+        foreach (var t in Data.Tasks)
+        {
+            if (t.GoalId != goalId) continue;
+            if (t.IsCompleted) done++;
+            else open++;
+        }
+        var repeats = Data.Repeats.Count(r => r.GoalId == goalId);
+        return (open, done, repeats);
+    }
+
+    /// <summary>すべてのまとまり。今動いているまとまり（作った順）、ほかは最近触った順。</summary>
+    public IReadOnlyList<Goal> OrderedGoals()
     {
         var active = ActiveGoals();
         var rest = Data.Goals
             .Where(g => !active.Contains(g))
             .OrderByDescending(g => Data.Tasks.Where(t => t.GoalId == g.Id).Select(LastTouched).DefaultIfEmpty(g.CreatedAt).Max());
-        return active.Concat(rest).Select(g => g.Name).ToList();
+        return active.Concat(rest).ToList();
     }
+
+    /// <summary>補う候補のまとまりの名前。今動いているまとまり（作った順）、ほかは最近触った順。</summary>
+    public IReadOnlyList<string> GoalNamesForSuggest() =>
+        OrderedGoals().Select(g => g.Name).ToList();
 
     /// <summary>補う候補のプロジェクト名。最近触った順。</summary>
     public IReadOnlyList<string> ProjectNamesForSuggest() =>
@@ -73,6 +91,9 @@ public sealed partial class TaskService
 
     // ---------- 変更 ----------
 
+    /// <summary>まとまりを統合した直後（<see cref="Changed"/> の前）に、消えた統合元の id と統合先の id を知らせる。</summary>
+    public event Action<IReadOnlyCollection<Guid>, Guid>? GoalsMerged;
+
     /// <summary>名前でまとまりを探す。なければ作る。</summary>
     public Goal FindOrAddGoal(string name)
     {
@@ -81,6 +102,85 @@ public sealed partial class TaskService
         var goal = new Goal { Name = n, CreatedAt = Now };
         Data.Goals.Add(goal);
         return goal;
+    }
+
+    /// <summary>まとまりの名前を変える。同じ名前の別まとまりが既にあれば <see cref="ArgumentException"/>。</summary>
+    public void RenameGoal(Guid goalId, string newName)
+    {
+        var goal = GetGoal(goalId);
+        var name = RequireGoalName(newName, "まとまりの名前を入力してください。");
+        if (goal.Name == name) return;
+        if (Data.Goals.Any(g => g.Id != goalId && g.Name == name))
+            throw new ArgumentException($"「{name}」というまとまりはすでにあります。まとめたい場合は統合を使ってください。");
+        goal.Name = name;
+        OnChanged();
+    }
+
+    /// <summary>
+    /// 複数のまとまりを1つに統合する。属するタスク（未完了・完了とも）と繰り返し設定をすべて統合先に移し、統合元のまとまりを消す。
+    /// <paramref name="targetName"/> のまとまりが既にあればそこへまとめ、なければ新しく作る。
+    /// タスクの <see cref="TaskItem.UpdatedAt"/> は変えない（完了タスクの業務日やアーカイブ判定を狂わせないため）。
+    /// </summary>
+    public Goal MergeGoals(IReadOnlyCollection<Guid> sourceIds, string targetName)
+    {
+        var name = RequireGoalName(targetName, "統合先のまとまりの名前を入力してください。");
+        var sources = sourceIds.Distinct().ToList();
+        if (sources.Count == 0)
+            throw new ArgumentException("統合するまとまりを選んでください。");
+        foreach (var id in sources)
+            _ = GetGoal(id);
+
+        var target = Data.Goals.Find(g => g.Name == name);
+        if (target is not null && sources.Count == 1 && sources[0] == target.Id)
+            return target;
+
+        if (target is null)
+        {
+            target = new Goal { Name = name, CreatedAt = Now };
+            Data.Goals.Add(target);
+        }
+
+        var mergeSet = sources.Where(id => id != target.Id).ToHashSet();
+        foreach (var t in Data.Tasks)
+        {
+            if (t.GoalId is { } g && mergeSet.Contains(g))
+                t.GoalId = target.Id;
+        }
+        foreach (var r in Data.Repeats)
+        {
+            if (r.GoalId is { } g && mergeSet.Contains(g))
+                r.GoalId = target.Id;
+        }
+        Data.Goals.RemoveAll(g => mergeSet.Contains(g.Id));
+        GoalsMerged?.Invoke(mergeSet, target.Id);
+        OnChanged();
+        return target;
+    }
+
+    /// <summary>まとまりを削除する。属していたタスクと繰り返し設定は「まとまりなし」になる（タスク自体は消さない）。</summary>
+    public void DeleteGoal(Guid goalId)
+    {
+        var goal = GetGoal(goalId);
+        foreach (var t in Data.Tasks)
+        {
+            if (t.GoalId == goalId) t.GoalId = null;
+        }
+        foreach (var r in Data.Repeats)
+        {
+            if (r.GoalId == goalId) r.GoalId = null;
+        }
+        Data.Goals.Remove(goal);
+        OnChanged();
+    }
+
+    private Goal GetGoal(Guid id) =>
+        FindGoal(id) ?? throw new KeyNotFoundException($"まとまりが見つかりません: {id}");
+
+    private static string RequireGoalName(string name, string message)
+    {
+        var t = name.Trim();
+        if (t.Length == 0) throw new ArgumentException(message);
+        return t;
     }
 
     /// <summary>一行記法から足す。見積もりがなければ <see cref="Estimate.Default"/>、区切りがなければ <paramref name="defaultSlot"/>。</summary>

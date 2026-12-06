@@ -61,6 +61,7 @@ public partial class MainWindow : Window
         };
 
         _service.Changed += OnChanged;
+        _service.GoalsMerged += OnGoalsMerged;
         if (Application.Current is { } app) app.SessionEnding += OnSessionEnding;
         SourceInitialized += (_, _) => OnSourceInitialized();
         Loaded += (_, _) =>
@@ -85,6 +86,7 @@ public partial class MainWindow : Window
 
     private void Refresh()
     {
+        if (_filterGoal is not null && _service.FindGoal(_filterGoal) is null) _filterGoal = null;
         Dateline.Text = KanjiDate.Format(_service.Today);
         var columns = Slots.Select(BuildColumn).ToList();
         _rows = columns.SelectMany(c => c.Tasks.Concat(c.Done)).ToList();
@@ -269,6 +271,15 @@ public partial class MainWindow : Window
     {
         _filterGoal = goalId;
         Refresh();
+    }
+
+    private void ManageGoals(Guid? renameGoalId = null, Guid? mergeGoalId = null) =>
+        ShowModal(new GoalsWindow(_service, renameGoalId, mergeGoalId) { Owner = DialogOwner() });
+
+    private void OnGoalsMerged(IReadOnlyCollection<Guid> removedIds, Guid targetId)
+    {
+        if (_filterGoal is { } current && removedIds.Contains(current))
+            _filterGoal = targetId;
     }
 
     // ---------- 文字で絞り込む（/） ----------
@@ -512,6 +523,7 @@ public partial class MainWindow : Window
     {
         _ticker.Stop();
         _service.Changed -= OnChanged;
+        _service.GoalsMerged -= OnGoalsMerged;
         if (Application.Current is { } app) app.SessionEnding -= OnSessionEnding;
         if (_hotKey && _source is not null) NativeMethods.UnregisterHotKey(_source.Handle, HotKeyId);
         _source?.RemoveHook(WndProc);

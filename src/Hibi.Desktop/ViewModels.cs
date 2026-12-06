@@ -332,3 +332,46 @@ public sealed class WorkLogRowVm : Observable
 
 /// <summary>時刻を聞く窓の、すぐ入れられる候補。</summary>
 public sealed record TimeChoice(string Label, string Text);
+
+/// <summary>まとまりの整理の1行。</summary>
+public sealed class GoalManageRowVm : Observable
+{
+    private bool _isChecked;
+    private bool _isEditing;
+    private string _editName = "";
+
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public Brush? Color { get; init; }
+    public string Detail { get; init; } = "";
+    public bool IsActive { get; init; }
+    public int OpenCount { get; init; }
+    public int DoneCount { get; init; }
+    public int RepeatCount { get; init; }
+
+    public bool IsChecked { get => _isChecked; set => Set(ref _isChecked, value); }
+
+    public bool IsEditing
+    {
+        get => _isEditing;
+        set
+        {
+            if (_isEditing == value) return;
+            _isEditing = value;
+            Raise(nameof(IsEditing));
+            Raise(nameof(IsNotEditing));
+        }
+    }
+
+    public bool IsNotEditing => !_isEditing;
+
+    public string EditName { get => _editName; set => Set(ref _editName, value); }
+}
+
+/// <summary>まとまりの統合先のクイック候補。</summary>
+public sealed class GoalQuickPickVm
+{
+    public string Name { get; init; } = "";
+    public Brush? Color { get; init; }
+    public bool IsSelectedSource { get; init; }
+}
