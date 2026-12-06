@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private bool _hotKey;
     private bool _quitting;
     private bool _saveFailed; // 最後の保存（OnChanged）が失敗したか
+    private int _modalDepth; // モーダルダイアログや確認メッセージの表示中か
 
     internal MainWindow(TaskService service, TaskStore store, AppConfig config, string configPath)
     {
@@ -60,6 +61,7 @@ public partial class MainWindow : Window
         };
 
         _service.Changed += OnChanged;
+        if (Application.Current is { } app) app.SessionEnding += OnSessionEnding;
         SourceInitialized += (_, _) => OnSourceInitialized();
         Loaded += (_, _) =>
         {
@@ -382,8 +384,8 @@ public partial class MainWindow : Window
     private void Delete(TaskItem task)
     {
         var repeatNote = _service.RepeatOf(task) is null ? "" : "\n繰り返しは続きます（止めるには、書き直すで * を消します）。";
-        var answer = MessageBox.Show(this, $"「{task.Title}」を削除しますか？\n作業記録も消えます。{repeatNote}", "削除",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        var answer = RunModal(() => MessageBox.Show(this, $"「{task.Title}」を削除しますか？\n作業記録も消えます。{repeatNote}", "削除",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No));
         if (answer != MessageBoxResult.Yes) return;
         _selectedId = NeighborOf(task.Id);
         Try(() => _service.Delete(task.Id));
@@ -392,17 +394,54 @@ public partial class MainWindow : Window
     /// <summary>窓の持ち主: 見渡す画面が出ていればそれ、フォーカス中なら小窓。</summary>
     private Window DialogOwner() => IsVisible ? this : _focus is { IsVisible: true } f ? f : this;
 
+    /// <summary>モーダルダイアログ・確認メッセージ・付け替えオーバーレイの表示中か。</summary>
+    private bool IsModalBusy => _modalDepth > 0 || ComponentDispatcher.IsThreadModal || Picker.Visibility == Visibility.Visible;
+
+    internal bool? ShowModal(Window dialog) => RunModal(dialog.ShowDialog);
+
+    internal T RunModal<T>(Func<T> action)
+    {
+        _modalDepth++;
+        try
+        {
+            return action();
+        }
+        finally
+        {
+            _modalDepth--;
+        }
+    }
+
+    internal void RunModal(Action action) => RunModal(() =>
+    {
+        action();
+        return 0;
+    });
+
     // ---------- ほかのウィンドウ ----------
 
     internal void OpenCapture(CaptureMode mode, TaskItem? target = null, bool fromHotKey = false)
     {
+        // 書き直す・分けるは特定タスクへの編集なのでモーダルで開き、裏での削除・完了による不整合を防ぐ
+        if (mode != CaptureMode.Add)
+        {
+            if (target is null || target.IsCompleted) return;
+            var modal = new CaptureWindow(_service, mode, target, target.Slot)
+            {
+                Owner = DialogOwner(),
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            };
+            modal.Committed += OnCaptureCommitted;
+            ShowModal(modal);
+            return;
+        }
+        if (IsModalBusy) return;
         if (_capture is not null)
         {
             _capture.Activate();
             return;
         }
-        var defaultSlot = mode == CaptureMode.Add ? PlanSlot.Today : target?.Slot ?? PlanSlot.Today;
-        var window = new CaptureWindow(_service, mode, target, defaultSlot);
+        var window = new CaptureWindow(_service, mode, target, PlanSlot.Today);
         Window? owner = fromHotKey ? null : IsVisible ? this : _focus is { IsVisible: true } ? _focus : null;
         if (owner is not null)
         {
@@ -413,11 +452,7 @@ public partial class MainWindow : Window
         {
             window.Topmost = true;
         }
-        window.Committed += created =>
-        {
-            if (created.Count > 0 && !created[0].IsCompleted) Select(created[0].Id);
-            Refresh();
-        };
+        window.Committed += OnCaptureCommitted;
         window.Closed += (_, _) =>
         {
             _capture = null;
@@ -426,6 +461,12 @@ public partial class MainWindow : Window
         _capture = window;
         window.Show();
         window.Activate();
+    }
+
+    private void OnCaptureCommitted(IReadOnlyList<TaskItem> created)
+    {
+        if (created.Count > 0 && !created[0].IsCompleted) Select(created[0].Id);
+        Refresh();
     }
 
     internal void ShowFocus()
@@ -459,6 +500,8 @@ public partial class MainWindow : Window
         return w;
     }
 
+    private void OnSessionEnding(object? sender, SessionEndingCancelEventArgs e) => _quitting = true;
+
     protected override void OnClosing(CancelEventArgs e)
     {
         _quitting = true;
@@ -469,6 +512,7 @@ public partial class MainWindow : Window
     {
         _ticker.Stop();
         _service.Changed -= OnChanged;
+        if (Application.Current is { } app) app.SessionEnding -= OnSessionEnding;
         if (_hotKey && _source is not null) NativeMethods.UnregisterHotKey(_source.Handle, HotKeyId);
         _source?.RemoveHook(WndProc);
         _capture?.CloseWithoutAsking(); // 確かめて残すと、保存されない窓だけが残る
@@ -493,7 +537,7 @@ public partial class MainWindow : Window
     {
         if (msg == NativeMethods.WmHotKey && wParam == HotKeyId)
         {
-            OpenCapture(CaptureMode.Add, fromHotKey: true);
+            if (!IsModalBusy) OpenCapture(CaptureMode.Add, fromHotKey: true);
             handled = true;
         }
         return IntPtr.Zero;

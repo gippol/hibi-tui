@@ -45,11 +45,12 @@ public static class MemoText
             if (r > 0) block.Inlines.Add(new LineBreak());
             var line = lines[r];
             var tone = tones[r];
+            IReadOnlyList<MemoLinks.Link> lineLinks = Array.IndexOf(tone, MemoTone.Link) >= 0 ? MemoLinks.Extract(line) : [];
             for (var i = 0; i < line.Length;)
             {
                 var j = i;
                 while (j < line.Length && tone[j] == tone[i]) j++;
-                block.Inlines.Add(Segment(block, line[i..j], tone[i]));
+                block.Inlines.Add(Segment(block, line[i..j], tone[i], lineLinks));
                 i = j;
             }
         }
@@ -60,15 +61,19 @@ public static class MemoText
         }
     }
 
-    private static Inline Segment(TextBlock block, string text, MemoTone tone)
+    private static Inline Segment(TextBlock block, string text, MemoTone tone, IReadOnlyList<MemoLinks.Link> lineLinks)
     {
-        if (tone == MemoTone.Link && MemoLinks.Extract(text) is [var link, ..])
+        if (tone == MemoTone.Link && ResolveLink(text, lineLinks) is { } link)
         {
             var hyperlink = new Hyperlink(new Run(text)) { Focusable = false, Foreground = Brush("Link"), ToolTip = "開く（O）: " + link.Target };
             hyperlink.Click += (_, e) =>
             {
                 e.Handled = true;
-                if (Window.GetWindow(block) is { } owner) LinkOpener.Open(owner, link);
+                if (Window.GetWindow(block) is { } owner)
+                {
+                    if (Application.Current?.MainWindow is MainWindow main) main.RunModal(() => LinkOpener.Open(owner, link));
+                    else LinkOpener.Open(owner, link);
+                }
             };
             return hyperlink;
         }
@@ -97,6 +102,13 @@ public static class MemoText
         }
         return run;
     }
+
+    /// <summary>
+    /// 空白を含む引用符付きのパスは外側の " が落ちて渡されるため、行全体から拾ったリンクの Text と突き合わせる。
+    /// </summary>
+    internal static MemoLinks.Link? ResolveLink(string text, IReadOnlyList<MemoLinks.Link> lineLinks) =>
+        lineLinks.FirstOrDefault(l => string.Equals(l.Text, text, StringComparison.Ordinal))
+        ?? (MemoLinks.Extract(text) is [var first, ..] ? first : null);
 
     private static Brush Brush(string key) => (Brush)Application.Current.FindResource(key);
 }

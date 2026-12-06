@@ -59,6 +59,7 @@ public partial class ImportWindow : Window
             var extra = CaptureLine.Parse(text);
             var line = _service.EventLine(row.Event, extra);
             string? problem = extra.Title.Length > 0 ? $"「{extra.Title}」は読めません（> # ~ @ で書きます。名前のスペースは _）"
+                : extra.Repeat is not null ? "カレンダーの予定には繰り返し（*）を付けられません（日付ごとの予定として取り込みます）"
                 : line.Problem switch
                 {
                     CaptureLine.Problem.TooLarge => $"見積もりは {Estimate.Format(Estimate.Max)} までです",
@@ -79,7 +80,6 @@ public partial class ImportWindow : Window
         var parts = new List<string> { $"→ {PlanSlots.LabelOf(line.Slot ?? PlanSlot.Today)}", Estimate.Format(line.EstimateMinutes ?? Estimate.Default) };
         if (line.Goal is { } g) parts.Add($">{g}");
         if (line.Project is { } p) parts.Add(line.Activity is { } a ? $"#{p}/{a}" : $"#{p}");
-        if (line.Repeat is { } r) parts.Add("↻ " + r.Label);
         return string.Join("  ", parts);
     }
 

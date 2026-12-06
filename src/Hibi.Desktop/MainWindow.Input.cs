@@ -112,6 +112,7 @@ public partial class MainWindow
             // 完了したタスクは書き直せないので、作業記録を開く
             if (edit.IsCompleted) EditWorkLogs(edit);
             else OpenCapture(CaptureMode.Edit, edit);
+            e.Handled = true;
         }
         FocusList();
     }

@@ -20,6 +20,14 @@ namespace Hibi.Desktop;
 internal static class LinkOpener
 {
     private const string Caption = "リンクを開く";
+    private static readonly TimeSpan NetworkProbeTimeout = TimeSpan.FromSeconds(8);
+
+    private enum PathKind
+    {
+        Missing,
+        Directory,
+        File,
+    }
 
     public static void Open(Window owner, MemoLinks.Link link)
     {
@@ -52,31 +60,58 @@ internal static class LinkOpener
                 "知らないサーバーには、つなぐだけで Windows のサインイン情報が送られることがあります。\n" +
                 "心当たりがなければ続けないでください。";
             if (!Confirm(owner, message)) return;
+            OpenNetworkPath(owner, path);
+            return;
         }
 
-        if (Directory.Exists(path))
+        OpenResolvedPath(owner, path, Probe(path));
+    }
+
+    /// <summary>到達不能なネットワークパスで UI が固まらないように、存在確認だけ別スレッドで行う。</summary>
+    private static async void OpenNetworkPath(Window owner, string path)
+    {
+        var probe = Task.Run(() => Probe(path));
+        var completed = await Task.WhenAny(probe, Task.Delay(NetworkProbeTimeout));
+        if (!owner.IsLoaded) return;
+        if (completed != probe)
+        {
+            ShowMessage(owner, $"ネットワーク上の場所から応答がありませんでした（つながっていないか、時間がかかっています）。\n\n{path}",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        OpenResolvedPath(owner, path, await probe);
+    }
+
+    private static PathKind Probe(string path) =>
+        Directory.Exists(path) ? PathKind.Directory
+        : File.Exists(path) ? PathKind.File
+        : PathKind.Missing;
+
+    private static void OpenResolvedPath(Window owner, string path, PathKind kind)
+    {
+        if (kind == PathKind.Directory)
         {
             if (!Confirm(owner, $"エクスプローラーで次のフォルダを開きますか？\n\n{path}")) return;
-            Start(owner, Explorer($"\"{path}\""));
+            Start(owner, ExplorerFolder(path));
         }
-        else if (File.Exists(path))
+        else if (kind == PathKind.File)
         {
             var name = Path.GetFileName(path);
             if (MemoLinks.CanOpenFileDirectly(path))
             {
-                var answer = MessageBox.Show(owner,
+                var answer = ShowMessage(owner,
                     $"次のファイルを既定のアプリで開きますか？\n\n{name}\n{path}\n\n" +
                     "はい: 開く　いいえ: フォルダで表示　キャンセル: やめる",
-                    Caption, MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
+                    MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
                 if (answer == MessageBoxResult.Yes) Start(owner, new ProcessStartInfo(path) { UseShellExecute = true });
                 else if (answer == MessageBoxResult.No) Start(owner, ShowInFolder(path));
             }
             else
             {
                 var ext = Path.GetExtension(path);
-                var kind = ext.Length > 0 ? $"この種類のファイル（{ext}）" : "拡張子のないファイル";
+                var fileKind = ext.Length > 0 ? $"この種類のファイル（{ext}）" : "拡張子のないファイル";
                 var message =
-                    $"{kind}は、プログラムとして動くことがあるため、hibi からは直接開きません。\n" +
+                    $"{fileKind}は、プログラムとして動くことがあるため、hibi からは直接開きません。\n" +
                     "エクスプローラーで場所を見せるので、中身を確かめてから開いてください。\n\n" +
                     $"{name}\n{path}\n\nフォルダで表示しますか？";
                 if (!Confirm(owner, message)) return;
@@ -85,27 +120,38 @@ internal static class LinkOpener
         }
         else
         {
-            MessageBox.Show(owner, $"見つかりません（消えたか、名前が変わったか、つながっていません）。\n\n{path}", Caption,
+            ShowMessage(owner, $"見つかりません（消えたか、名前が変わったか、つながっていません）。\n\n{path}",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
     private static bool Confirm(Window owner, string message) =>
-        MessageBox.Show(owner, message, Caption, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)
+        ShowMessage(owner, message, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)
             == MessageBoxResult.OK;
+
+    private static MessageBoxResult ShowMessage(Window owner, string message, MessageBoxButton button, MessageBoxImage icon,
+        MessageBoxResult defaultResult = MessageBoxResult.None)
+    {
+        MessageBoxResult Show() => MessageBox.Show(owner, message, Caption, button, icon, defaultResult);
+        return Application.Current?.MainWindow is MainWindow main ? main.RunModal(Show) : Show();
+    }
 
     /// <summary>
     /// エクスプローラーは Windows のフォルダのものを使う（PATH やカレントフォルダに置かれた同じ名前のものを拾わないように）。
-    /// パスには " を含めない（<see cref="MemoLinks"/> で弾いている）ので、引数は " で囲むだけでいい。
     /// </summary>
-    private static ProcessStartInfo Explorer(string arguments) =>
-        new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), arguments)
-        {
-            UseShellExecute = false,
-        };
+    private static string ExplorerExe => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+
+    /// <summary>フォルダを開く。末尾に \ があるパス（C:\ など）でも引用符が崩れないよう ArgumentList で渡す。</summary>
+    private static ProcessStartInfo ExplorerFolder(string path)
+    {
+        var info = new ProcessStartInfo(ExplorerExe) { UseShellExecute = false };
+        info.ArgumentList.Add(path);
+        return info;
+    }
 
     /// <summary>ファイルを開かず、それを選んだ状態でフォルダを開く。</summary>
-    private static ProcessStartInfo ShowInFolder(string path) => Explorer($"/select,\"{path}\"");
+    private static ProcessStartInfo ShowInFolder(string path) =>
+        new(ExplorerExe, $"/select,\"{Path.TrimEndingDirectorySeparator(path)}\"") { UseShellExecute = false };
 
     private static void Start(Window owner, ProcessStartInfo info)
     {
@@ -115,7 +161,7 @@ internal static class LinkOpener
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
         {
-            MessageBox.Show(owner, $"開けませんでした: {ex.Message}", Caption, MessageBoxButton.OK, MessageBoxImage.Warning);
+            ShowMessage(owner, $"開けませんでした: {ex.Message}", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

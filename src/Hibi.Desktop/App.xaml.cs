@@ -67,7 +67,7 @@ public partial class App : Application
         Shutdown(1);
     }
 
-    /// <summary>予期しないエラーは記録して知らせ、そのまま続ける（データは変更のたびに保存済み）。</summary>
+    /// <summary>予期しないエラーは記録して知らせ、そのまま続ける（データは変更のたびに保存済み）。起動前なら終了する。</summary>
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         string? log = null;
@@ -75,14 +75,14 @@ public partial class App : Application
         {
             if (_config is not null) log = ErrorLog.Append(_config.DataDirectoryPath, DateTimeOffset.Now, e.Exception);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
         }
-        catch (UnauthorizedAccessException)
-        {
-        }
-        MessageBox.Show($"予期しないエラーが起きました: {e.Exception.Message}\n記録: {log ?? "（書けませんでした）"}\nこのまま使い続けられます。",
-            "hibi", MessageBoxButton.OK, MessageBoxImage.Warning);
+        var hasWindow = MainWindow is { IsLoaded: true };
+        var tail = hasWindow ? "このまま使い続けられます。" : "起動を続けられないため終了します。";
+        MessageBox.Show($"予期しないエラーが起きました: {e.Exception.Message}\n記録: {log ?? "（書けませんでした）"}\n{tail}",
+            "hibi", MessageBoxButton.OK, hasWindow ? MessageBoxImage.Warning : MessageBoxImage.Error);
         e.Handled = true;
+        if (!hasWindow) Shutdown(1);
     }
 }

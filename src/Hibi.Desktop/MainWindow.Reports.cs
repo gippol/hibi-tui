@@ -25,8 +25,8 @@ public partial class MainWindow
             "プロジェクト・作業分類の候補と、まとまりの進み具合の数から外れます（まとまりの名前は残ります）。\n" +
             "過去の日報・週報・月報には今までどおり入ります。\n" +
             "移す前に tasks.json のバックアップを取ります。戻す機能はありません。";
-        var answer = MessageBox.Show(DialogOwner(), message, "古い完了タスクをアーカイブ",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        var answer = RunModal(() => MessageBox.Show(DialogOwner(), message, "古い完了タスクをアーカイブ",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No));
         if (answer != MessageBoxResult.Yes) return;
 
         try
@@ -40,8 +40,8 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is DataLoadException or IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(DialogOwner(), $"アーカイブできませんでした（何も移していません）:\n{ex.Message}", "アーカイブ",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            RunModal(() => MessageBox.Show(DialogOwner(), $"アーカイブできませんでした（何も移していません）:\n{ex.Message}", "アーカイブ",
+                MessageBoxButton.OK, MessageBoxImage.Warning));
         }
     }
 
@@ -49,7 +49,7 @@ public partial class MainWindow
     private DayNotes? AskNotes(DateOnly day, string okLabel)
     {
         var window = new NotesWindow("ふり返り", BusinessDayCalendar.Key(day), _service.GetNotes(day), okLabel) { Owner = DialogOwner() };
-        return window.ShowDialog() == true ? window.Result : null;
+        return ShowModal(window) == true ? window.Result : null;
     }
 
     /// <summary>過去の業務日を選ばせる（最初は前の日）。キャンセルなら null。</summary>
@@ -58,7 +58,7 @@ public partial class MainWindow
         var today = _service.Today;
         var window = new DayPickWindow(heading, _service, from => TaskArchive.ViewFrom(_service, _store, from),
             _config.ReportDirectoryPath, today.AddDays(-1)) { Owner = DialogOwner() };
-        return window.ShowDialog() == true ? window.Result : null;
+        return ShowModal(window) == true ? window.Result : null;
     }
 
     /// <summary>知らせに出す日の名前: 今日なら空、ほかは「12/5 の」（年が違えば「2025/12/5 の」）。</summary>
@@ -152,6 +152,6 @@ public partial class MainWindow
     {
         var window = new PeriodReportWindow(from => TaskArchive.ViewFrom(_service, _store, from), _config.ReportDirectoryPath,
             _service.Today, PeriodKind.Week) { Owner = DialogOwner() };
-        if (window.ShowDialog() == true && window.Message is { } message) ShowStatus(message);
+        if (ShowModal(window) == true && window.Message is { } message) ShowStatus(message);
     }
 }

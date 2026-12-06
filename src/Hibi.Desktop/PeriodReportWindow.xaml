@@ -11,7 +11,7 @@
                 <Button x:Name="MonthTab" Style="{StaticResource TabBtn}" Content="月報  M" Click="OnMonthTab" Margin="4,0,0,0" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Style="{StaticResource IconBtn}" Click="OnPrev" ToolTip="前の期間（←）">
+                <Button x:Name="Prev" Style="{StaticResource IconBtn}" Click="OnPrev" ToolTip="前の期間（←）">
                     <Path Data="{StaticResource IconLeft}" Style="{StaticResource LineIcon}" Width="14" Height="14" />
                 </Button>
                 <TextBlock x:Name="Heading" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" Margin="6,0" />

@@ -17,7 +17,7 @@ public partial class MainWindow
             Title = "カレンダーのファイルを選ぶ（Google カレンダーのエクスポートなど）",
             Filter = "iCalendar（*.ics, *.zip）|*.ics;*.zip|すべてのファイル|*.*",
         };
-        if (dialog.ShowDialog(DialogOwner()) == true) ImportCalendar(dialog.FileName);
+        if (RunModal(() => dialog.ShowDialog(DialogOwner())) == true) ImportCalendar(dialog.FileName);
     }
 
     private static string? CalendarFileIn(DragEventArgs e) => DroppedFile(e, ".ics", ".zip");
@@ -57,14 +57,14 @@ public partial class MainWindow
             return;
         }
         var window = new ImportWindow(_service, Path.GetFileName(path), events) { Owner = DialogOwner() };
-        if (window.ShowDialog() == true) ShowStatus($"カレンダーから {window.ImportedCount}件を取り込みました");
+        if (ShowModal(window) == true) ShowStatus($"カレンダーから {window.ImportedCount}件を取り込みました");
     }
 
     /// <summary>JSON を貼って取り込む窓を開く。<paramref name="text"/> が null ならクリップボードの JSON を使う。</summary>
     private void ImportJson(string? text = null, string? source = null)
     {
         var window = new JsonImportWindow(_service, text, source) { Owner = DialogOwner() };
-        if (window.ShowDialog() == true) ShowStatus($"JSON から {window.ImportedCount}件を取り込みました");
+        if (ShowModal(window) == true) ShowStatus($"JSON から {window.ImportedCount}件を取り込みました");
     }
 
     private void ImportJsonFile(string path)

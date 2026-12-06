@@ -20,7 +20,7 @@ public partial class MainWindow
         }
         if (links.Count == 1)
         {
-            LinkOpener.Open(DialogOwner(), links[0]);
+            RunModal(() => LinkOpener.Open(DialogOwner(), links[0]));
             return;
         }
         if (!IsVisible)
@@ -154,7 +154,7 @@ public partial class MainWindow
         _selectedId = task.Id;
         if (kind == PickKind.Link)
         {
-            if (MemoLinks.Extract(task.Memo).FirstOrDefault(l => l.Target == item.Value) is { } link) LinkOpener.Open(this, link);
+            if (MemoLinks.Extract(task.Memo).FirstOrDefault(l => l.Target == item.Value) is { } link) RunModal(() => LinkOpener.Open(this, link));
             return;
         }
         Try(() =>

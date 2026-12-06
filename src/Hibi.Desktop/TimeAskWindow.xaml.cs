@@ -12,7 +12,7 @@ public partial class TimeAskWindow : Window
 {
     private readonly Func<DateTimeOffset> _now;
     private readonly string _what;
-    private readonly Func<DateTimeOffset, string> _describe;
+    private readonly Func<DateTimeOffset, DateTimeOffset, TimePreview> _describe;
     private readonly Action<DateTimeOffset> _apply;
     private DateTimeOffset? _at;
 
@@ -47,10 +47,12 @@ public partial class TimeAskWindow : Window
         Error.Visibility = Visibility.Collapsed;
         try
         {
-            var at = StartTimeText.Parse(Input.Text, _now(), _what);
-            _at = at;
-            Preview.Text = _describe(at);
-            Preview.Foreground = (System.Windows.Media.Brush)FindResource("Text");
+            var now = _now();
+            var at = StartTimeText.Parse(Input.Text, now, _what);
+            var preview = _describe(at, now);
+            _at = preview.IsError ? null : at;
+            Preview.Text = preview.Text;
+            Preview.Foreground = (System.Windows.Media.Brush)FindResource(preview.IsError ? "Warn" : "Text");
         }
         catch (FormatException ex)
         {
@@ -63,6 +65,7 @@ public partial class TimeAskWindow : Window
 
     private void Commit()
     {
+        Update();
         if (_at is not { } at) return;
         try
         {
@@ -110,6 +113,9 @@ public partial class TimeAskWindow : Window
     private void OnCancel(object sender, RoutedEventArgs e) => DialogResult = false;
 }
 
+/// <summary>時刻を聞く窓のプレビュー表示。</summary>
+internal sealed record TimePreview(string Text, bool IsError = false);
+
 /// <summary>時刻を聞く窓の中身。</summary>
 internal sealed record TimeAsk(
     string Title,
@@ -118,7 +124,7 @@ internal sealed record TimeAsk(
     string What,
     string Initial,
     IReadOnlyList<TimeChoice> Choices,
-    Func<DateTimeOffset, string> Describe,
+    Func<DateTimeOffset, DateTimeOffset, TimePreview> Describe,
     Action<DateTimeOffset> Apply,
     string OkLabel,
     string CancelLabel = "キャンセル");
