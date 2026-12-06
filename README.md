@@ -285,3 +285,7 @@ publish\hibi.exe --startup-check          # 最初の描画まで行って終了
 [MIT License](LICENSE)。
 
 hibi.exe に入っているライブラリ（Terminal.Gui、.NET ランタイムなど）のライセンスは [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) にまとめてある。
+
+## 生成AI
+
+このプロジェクトは生成AIの支援をむっちゃ受けています
