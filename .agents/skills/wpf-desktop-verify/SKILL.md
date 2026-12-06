@@ -42,7 +42,7 @@ Run [scripts/smoke-launch.ps1](./scripts/smoke-launch.ps1) against the built `.e
 and a temporary folder in `scratch`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File ".gemini\skills\wpf-desktop-verify\scripts\smoke-launch.ps1" `
+powershell -ExecutionPolicy Bypass -File ".agents\skills\wpf-desktop-verify\scripts\smoke-launch.ps1" `
   -ExePath "src\Hibi.Desktop\bin\Debug\net10.0-windows\hibi-desktop.exe" `
   -WorkDir "<scratch-dir>\smoke"
 ```
