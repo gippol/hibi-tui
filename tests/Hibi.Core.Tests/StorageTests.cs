@@ -77,6 +77,7 @@ public sealed class StorageTests : IDisposable
         Assert.Contains("\"dayBoundary\": \"04:00\"", File.ReadAllText(path));
         Assert.Equal(14, config.StaleTaskDays);
         Assert.Equal(90, config.ArchiveAfterDays);
+        Assert.Equal(15, config.AwayWarningMinutes);
         Assert.DoesNotContain("%", config.DataDirectoryPath);
     }
 
@@ -101,6 +102,18 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public void 離席の確認は0以上で省略時は既定の15分()
+    {
+        var path = Path.Combine(_dir, "config.json");
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(path, """{ "dayBoundary": "04:00" }""");
+        Assert.Equal(15, AppConfig.LoadOrCreate(path).AwayWarningMinutes);
+
+        File.WriteAllText(path, """{ "awayWarningMinutes": -1 }""");
+        Assert.Throws<ConfigException>(() => AppConfig.LoadOrCreate(path));
+    }
+
+    [Fact]
     public void 画面で変えた設定を保存すると次に読み込める()
     {
         var path = Path.Combine(_dir, "config.json");
@@ -108,6 +121,7 @@ public sealed class StorageTests : IDisposable
         config.ReportDirectory = @"%USERPROFILE%\日報";
         config.DayBoundary = "05:30";
         config.ForgottenTimerWarningHours = 1.5;
+        config.AwayWarningMinutes = 0;
         config.StaleTaskDays = 0;
         config.ArchiveAfterDays = 365;
 
@@ -118,6 +132,8 @@ public sealed class StorageTests : IDisposable
         Assert.Contains(@"%USERPROFILE%\\日報", File.ReadAllText(path)); // 環境変数は展開せず、日本語もそのまま書く
         Assert.Equal(new TimeSpan(5, 30, 0), loaded.DayBoundaryTime);
         Assert.Equal(TimeSpan.FromMinutes(90), loaded.ForgottenTimerWarning);
+        Assert.Equal(0, loaded.AwayWarningMinutes);
+        Assert.Equal(TimeSpan.Zero, loaded.AwayWarning);
         Assert.Equal(0, loaded.StaleTaskDays);
         Assert.Equal(365, loaded.ArchiveAfterDays);
     }

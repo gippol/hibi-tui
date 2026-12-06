@@ -25,11 +25,12 @@ public partial class SettingsWindow : Window
         Capacity.Text = Number(current.DailyCapacityHours);
         Boundary.Text = current.DayBoundary;
         Forgotten.Text = Number(current.ForgottenTimerWarningHours);
+        Away.Text = current.AwayWarningMinutes.ToString(CultureInfo.InvariantCulture);
         Archive.Text = current.ArchiveAfterDays.ToString(CultureInfo.InvariantCulture);
         Reports.Text = current.ReportDirectory;
         Data.Text = current.DataDirectory;
         // 数と時刻の欄は日本語入力を切っておく（フォルダの欄は日本語の名前もあるので今のまま）
-        foreach (var box in new[] { Capacity, Boundary, Forgotten, Archive })
+        foreach (var box in new[] { Capacity, Boundary, Forgotten, Away, Archive })
             InputMethod.SetPreferredImeState(box, InputMethodState.Off);
 
         SourceInitialized += (_, _) => NativeMethods.UsePaperTitleBar(this);
@@ -64,6 +65,8 @@ public partial class SettingsWindow : Window
             error = "日の切り替わりは HH:mm の形で入れてください（例: 04:00）。";
         else if (!double.TryParse(Plain(Forgotten.Text), NumberStyles.Float, CultureInfo.InvariantCulture, out var forgotten) || !AppConfig.IsValidWarningHours(forgotten))
             error = "止め忘れの確認は 0 より大きい時間を数で入れてください（例: 8、1.5）。";
+        else if (!int.TryParse(Plain(Away.Text), NumberStyles.Integer, CultureInfo.InvariantCulture, out var away) || away < 0)
+            error = "離席の確認は 0 以上の分数を整数で入れてください（0 なら使わない）。";
         else if (!int.TryParse(Plain(Archive.Text), NumberStyles.Integer, CultureInfo.InvariantCulture, out var archive) || archive < 1)
             error = "アーカイブは 1 以上の日数を整数で入れてください。";
         else
@@ -74,6 +77,7 @@ public partial class SettingsWindow : Window
             edited.DailyCapacityHours = capacity;
             edited.DayBoundary = boundary;
             edited.ForgottenTimerWarningHours = forgotten;
+            edited.AwayWarningMinutes = away;
             edited.ArchiveAfterDays = archive;
             edited.ReportDirectory = Reports.Text.Trim();
             edited.DataDirectory = Data.Text.Trim();

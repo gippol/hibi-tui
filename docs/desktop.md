@@ -116,6 +116,7 @@ dotnet publish src/Hibi.Desktop -c Release -o publish-desktop
 | 使える時間 | 1日にタスクに使える時間の目安（時間） | `dailyCapacityHours` |
 | 日の切り替わり | この時刻より前は前の業務日（`HH:mm`） | `dayBoundary` |
 | 止め忘れの確認 | 起動したとき、これより長く動いていたら止めた時刻を聞く（時間） | `forgottenTimerWarningHours` |
+| 離席の確認 | PC のロック・スリープから戻ったとき、これ以上離れていてタイマーが動いたままなら止めた時刻を聞く（分。`0` で使わない） | `awayWarningMinutes` |
 | アーカイブ | 完了してこれだけ触っていないタスクを `Shift+X` で移す（日） | `archiveAfterDays` |
 | 日報のフォルダ | 日報・週報・月報の書き出し先 | `reportDirectory` |
 | データのフォルダ | `tasks.json`・バックアップ・アーカイブの場所 | `dataDirectory` |
@@ -276,8 +277,8 @@ JSON の形（配列。`{ "tasks": [...] }` でもよい）:
 
 ### 止め忘れ
 
-起動したとき、タイマーが設定の `forgottenTimerWarningHours` より長く動いていたら、止めた時刻を聞く。
-初めの値は「始めた時刻＋見積もり」（今より後なら今）。「このまま続ける」で計測を続ける。
+- 起動したとき、タイマーが設定の `forgottenTimerWarningHours` より長く動いていたら、止めた時刻を聞く。初めの値は「始めた時刻＋見積もり」（今より後なら今）。「このまま続ける」で計測を続ける
+- PC のロック・スリープから戻ったとき、設定の `awayWarningMinutes`（既定 15 分。`0` で使わない）以上離れていてタイマーが動いたままなら、止めた時刻を聞く。初めの値は離席した時刻で、候補にも「離席した時刻」が出る。ロックしてからスリープした場合も最初にロックした時刻を保ち、ロックを解除したときに1回だけ聞く。「このまま続ける」で計測を続ける
 
 ## 小さく分ける（`S`）
 
@@ -307,7 +308,7 @@ TUI 版とはデータを分けている（同時に動かしても上書きし�
 | データ | `%APPDATA%\hibi-desktop\tasks.json`（設定の `dataDirectory`） |
 | 日報 | `%USERPROFILE%\Documents\hibi-desktop\reports\`（設定の `reportDirectory`） |
 
-設定は TUI 版と同じ項目に、`dailyCapacityHours`（1日に使える作業時間。既定 6。[使える時間](#使える時間)を参照）を足した。
+設定は TUI 版と同じ項目に、`dailyCapacityHours`（1日に使える作業時間。既定 6。[使える時間](#使える時間)を参照）と `awayWarningMinutes`（PC のロック・スリープから戻ったときの確認。既定 15 分、`0` で使わない）を足した。
 
 ## まだないもの
 

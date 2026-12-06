@@ -47,6 +47,8 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <TextBlock Grid.Row="0" Text="使える時間" Style="{StaticResource Label}" />
@@ -70,22 +72,30 @@
             <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Note}"
                        Text="起動したとき、タイマーがこれより長く動いていたら止めた時刻を聞く" />
 
-            <TextBlock Grid.Row="6" Text="アーカイブ" Style="{StaticResource Label}" />
+            <TextBlock Grid.Row="6" Text="離席の確認" Style="{StaticResource Label}" />
             <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal">
+                <TextBox x:Name="Away" Style="{StaticResource Input}" Width="90" />
+                <TextBlock Text="分" Style="{StaticResource Unit}" />
+            </StackPanel>
+            <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Note}"
+                       Text="PC のロック・スリープから戻ったとき、これ以上離れていてタイマーが動いたままなら止めた時刻を聞く（0 なら使わない）" />
+
+            <TextBlock Grid.Row="8" Text="アーカイブ" Style="{StaticResource Label}" />
+            <StackPanel Grid.Row="8" Grid.Column="1" Orientation="Horizontal">
                 <TextBox x:Name="Archive" Style="{StaticResource Input}" Width="90" />
                 <TextBlock Text="日" Style="{StaticResource Unit}" />
             </StackPanel>
-            <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Note}"
+            <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource Note}"
                        Text="完了してこれだけ触っていないタスクを Shift+X でアーカイブに移す（1 以上）" />
 
-            <TextBlock Grid.Row="8" Text="日報のフォルダ" Style="{StaticResource Label}" />
-            <TextBox x:Name="Reports" Grid.Row="8" Grid.Column="1" Style="{StaticResource Input}" />
-            <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource Note}"
+            <TextBlock Grid.Row="10" Text="日報のフォルダ" Style="{StaticResource Label}" />
+            <TextBox x:Name="Reports" Grid.Row="10" Grid.Column="1" Style="{StaticResource Input}" />
+            <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource Note}"
                        Text="日報・週報・月報の書き出し先。%USERPROFILE% などの環境変数も使える" />
 
-            <TextBlock Grid.Row="10" Text="データのフォルダ" Style="{StaticResource Label}" />
-            <TextBox x:Name="Data" Grid.Row="10" Grid.Column="1" Style="{StaticResource Input}" />
-            <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource Note}"
+            <TextBlock Grid.Row="12" Text="データのフォルダ" Style="{StaticResource Label}" />
+            <TextBox x:Name="Data" Grid.Row="12" Grid.Column="1" Style="{StaticResource Input}" />
+            <TextBlock Grid.Row="13" Grid.Column="1" Style="{StaticResource Note}"
                        Text="tasks.json・バックアップ・アーカイブの場所。次の起動から（今のデータは移さない）" />
         </Grid>
 
