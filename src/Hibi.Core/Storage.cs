@@ -21,6 +21,9 @@ public sealed class AppConfig
     /// <summary>1日に使える作業時間（hibi-desktop の「今日」の目安）。</summary>
     public double DailyCapacityHours { get; set; } = 6;
 
+    /// <summary>PC のロック・スリープから戻ったとき、この分数以上離れていてタイマーが動いていたら確認する（hibi-desktop）。0 なら確認しない。</summary>
+    public int AwayWarningMinutes { get; set; } = 15;
+
     [JsonIgnore] public string DataDirectoryPath => Expand(DataDirectory);
     [JsonIgnore] public string ReportDirectoryPath => Expand(ReportDirectory);
 
@@ -35,6 +38,12 @@ public sealed class AppConfig
         IsValidWarningHours(ForgottenTimerWarningHours)
             ? TimeSpan.FromHours(ForgottenTimerWarningHours)
             : throw new ConfigException("forgottenTimerWarningHours は 0 より大きい値にしてください。");
+
+    [JsonIgnore]
+    public TimeSpan AwayWarning =>
+        AwayWarningMinutes >= 0
+            ? TimeSpan.FromMinutes(AwayWarningMinutes)
+            : throw new ConfigException("awayWarningMinutes は 0 以上にしてください（0 なら使わない）。");
 
     /// <summary>止め忘れの警告に使える時間か。0 より大きく、NaN・無限大・TimeSpan に入らない大きさでない。</summary>
     public static bool IsValidWarningHours(double hours) => hours > 0 && hours < TimeSpan.MaxValue.TotalHours;
@@ -85,6 +94,7 @@ public sealed class AppConfig
         // NaN は比べるとどれも false になるので、入るほうで確かめる
         if (DailyCapacityHours is not (> 0 and <= 24))
             throw new ConfigException("dailyCapacityHours は 0 より大きく 24 以下にしてください。");
+        _ = AwayWarning;
     }
 
     private static void CheckDirectory(string path, string name)

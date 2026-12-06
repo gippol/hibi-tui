@@ -34,6 +34,7 @@ public partial class MainWindow
         _config.ReportDirectory = edited.ReportDirectory;
         _config.DayBoundary = edited.DayBoundary;
         _config.ForgottenTimerWarningHours = edited.ForgottenTimerWarningHours;
+        _config.AwayWarningMinutes = edited.AwayWarningMinutes;
         _config.ArchiveAfterDays = edited.ArchiveAfterDays;
         _config.DailyCapacityHours = edited.DailyCapacityHours;
         if (edited.DayBoundaryTime != _service.Calendar.Boundary)

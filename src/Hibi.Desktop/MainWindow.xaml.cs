@@ -37,6 +37,9 @@ public partial class MainWindow : Window
     private bool _quitting;
     private bool _saveFailed; // 最後の保存（OnChanged）が失敗したか
     private int _modalDepth; // モーダルダイアログや確認メッセージの表示中か
+    private readonly AwayTracker _away = new();
+    private AwayReturn? _pendingAway;
+    private bool _systemEventsRegistered;
 
     internal MainWindow(TaskService service, TaskStore store, AppConfig config, string configPath)
     {
@@ -68,6 +71,8 @@ public partial class MainWindow : Window
         {
             _service.RunRepeats();
             Refresh();
+            RegisterSystemEvents();
+            _away.OnHeartbeat(_service.Now, _service.Running, _config.AwayWarning);
             _ticker.Start();
             Keyboard.Focus(this);
             CheckForgottenTimer();
@@ -167,16 +172,25 @@ public partial class MainWindow : Window
     private void OnTick()
     {
         // 日付の切り替わり時刻を過ぎたら「今日の完了」などを新しい業務日に合わせる
-        if (_service.Today != _day)
+        if (SyncBusinessDay())
         {
-            _day = _service.Today;
-            _service.RunRepeats(); // 出したり持ち越したりしたら OnChanged でも描き直されるが、何もなくても日付は描き直す
-            Refresh();
+            CheckAwayHeartbeat();
             return;
         }
         foreach (var r in _rows) r.Tick(_service);
         UpdateRunBar();
         _focus?.Tick();
+        CheckAwayHeartbeat();
+    }
+
+    /// <summary>業務日が変わっていれば更新して描き直す。変わったとき true。</summary>
+    private bool SyncBusinessDay()
+    {
+        if (_service.Today == _day) return false;
+        _day = _service.Today;
+        _service.RunRepeats(); // 出したり持ち越したりしたら OnChanged でも描き直されるが、何もなくても日付は描き直す
+        Refresh();
+        return true;
     }
 
     private void OnChanged()
@@ -420,6 +434,8 @@ public partial class MainWindow : Window
         finally
         {
             _modalDepth--;
+            if (_modalDepth == 0 && _pendingAway is not null && !_quitting)
+                Dispatcher.BeginInvoke(FlushPendingAway);
         }
     }
 
@@ -522,6 +538,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _ticker.Stop();
+        UnregisterSystemEvents();
         _service.Changed -= OnChanged;
         _service.GoalsMerged -= OnGoalsMerged;
         if (Application.Current is { } app) app.SessionEnding -= OnSessionEnding;
