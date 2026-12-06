@@ -249,8 +249,15 @@
                             </Grid>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
-                            <TextBlock Text="まとまり" FontSize="13" FontWeight="Bold" />
-                            <TextBlock Text="クリックか G で絞り込み" FontSize="12" Foreground="{StaticResource Faint}" Margin="10,0,0,0" />
+                            <TextBlock Text="まとまり" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
+                            <TextBlock Text="クリックか G で絞り込み・右クリックで整理" FontSize="12" Foreground="{StaticResource Faint}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource Btn}" Height="24" Padding="8,0" FontSize="11" Margin="10,0,0,0"
+                                    Click="OnManageGoals" ToolTip="まとまりの名前変更・統合・削除 (Shift+G)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="整理" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <ContentControl Style="{StaticResource Kbd}" Content="Shift+G" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </DockPanel>
                     <ItemsControl x:Name="Goals" Focusable="False" Margin="0,0,0,16">
@@ -261,7 +268,15 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type local:GoalVm}">
-                                <Button Focusable="False" Click="OnGoalClick" Margin="0,0,10,8" Cursor="Hand">
+                                <Button Focusable="False" Click="OnGoalClick" ContextMenuOpening="OnGoalContextMenuOpening" Margin="0,0,10,8" Cursor="Hand">
+                                    <Button.ContextMenu>
+                                        <ContextMenu Style="{StaticResource PaperMenu}">
+                                            <MenuItem Style="{StaticResource PaperMenuItem}" Header="名前を変える..." Click="OnGoalRenameMenu" />
+                                            <MenuItem Style="{StaticResource PaperMenuItem}" Header="このまとまりを統合..." Click="OnGoalMergeMenu" />
+                                            <Separator Style="{StaticResource PaperMenuSep}" />
+                                            <MenuItem Style="{StaticResource PaperMenuItem}" Header="まとまりの整理..." Click="OnManageGoals" />
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <Border x:Name="Card" Background="Transparent" BorderBrush="{StaticResource Line}" BorderThickness="1"

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using Hibi.Core;
 
@@ -66,6 +67,7 @@ public partial class MainWindow
         {
             case Key.A: OpenCapture(CaptureMode.Add); break;
             case Key.F: ShowFocus(); break;
+            case Key.G when KeyRead.Shift: ManageGoals(); break;
             case Key.G: CycleGoal(); break;
             case Key.R when KeyRead.Shift: PastReport(); break;
             case Key.R: Report(_service.Today); break;
@@ -149,6 +151,29 @@ public partial class MainWindow
         if ((sender as FrameworkElement)?.DataContext is GoalVm g)
             SetFilter(g.Id is { } id && _filterGoal != id ? id : null);
     }
+
+    private void OnGoalContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not GoalVm { IsGoal: true })
+            e.Handled = true;
+    }
+
+    private static GoalVm? GoalOfMenu(object sender) =>
+        ((sender as MenuItem)?.Parent as ContextMenu)?.PlacementTarget is FrameworkElement fe && fe.DataContext is GoalVm g
+            ? g
+            : null;
+
+    private void OnGoalRenameMenu(object sender, RoutedEventArgs e)
+    {
+        if (GoalOfMenu(sender)?.Id is { } id) ManageGoals(renameGoalId: id);
+    }
+
+    private void OnGoalMergeMenu(object sender, RoutedEventArgs e)
+    {
+        if (GoalOfMenu(sender)?.Id is { } id) ManageGoals(mergeGoalId: id);
+    }
+
+    private void OnManageGoals(object sender, RoutedEventArgs e) => ManageGoals();
 
     private void OnAdd(object sender, RoutedEventArgs e) => OpenCapture(CaptureMode.Add);
 
